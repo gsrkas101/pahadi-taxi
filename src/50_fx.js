@@ -28,19 +28,21 @@ function clearFx() { skA.fill(0); skG.attributes.a.needsUpdate = true; skL[0] = 
 const glx = renderer.getContext(), HDR = glx.getExtension('EXT_color_buffer_float') ? { type: THREE.HalfFloatType, format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F' } : { type: THREE.HalfFloatType };
 const rt = new THREE.WebGLRenderTarget(4, 4, HDR), glow = new THREE.WebGLRenderTarget(4, 4, { ...HDR, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
 const FULL = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}';
-const shrink = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: rt.texture }, px: { value: new THREE.Vector2() } }, vertexShader: FULL,
-  fragmentShader: 'varying vec2 u;uniform sampler2D t;uniform vec2 px;void main(){gl_FragColor=vec4(min((texture2D(t,u+px).rgb+texture2D(t,u-px).rgb+texture2D(t,u+px*vec2(1.,-1.)).rgb+texture2D(t,u+px*vec2(-1.,1.)).rgb)*.25,vec3(60.)),1.);}' });
-const post = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: rt.texture }, b: { value: glow.texture }, res: { value: new THREE.Vector2() }, ex: { value: 1 }, fade: { value: 0 }, sp: { value: 0 }, hurt: { value: 0 } },
+/* px: one pixel of the buffer, k: the part of the buffer that is in use */
+const PX = { value: new THREE.Vector2() }, USE = { value: new THREE.Vector2(1, 1) };
+const shrink = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: rt.texture }, px: PX, k: USE }, vertexShader: FULL,
+  fragmentShader: 'varying vec2 u;uniform sampler2D t;uniform vec2 px,k;vec3 T(vec2 o){return texture2D(t,min(u*k+px*o,k-px*.5)).rgb;}void main(){gl_FragColor=vec4(min((T(vec2(1.))+T(vec2(-1.))+T(vec2(1.,-1.))+T(vec2(-1.,1.)))*.25,vec3(60.)),1.);}' });
+const post = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: rt.texture }, b: { value: glow.texture }, px: PX, k: USE, gl: { value: new THREE.Vector3() }, ex: { value: 1 }, fade: { value: 0 }, sp: { value: 0 }, hurt: { value: 0 } },
   vertexShader: FULL,
-  fragmentShader: `varying vec2 u;uniform sampler2D t,b;uniform vec2 res;uniform float ex,fade,sp,hurt;const vec3 Y=vec3(.2126,.7152,.0722);vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
-  vec3 T(vec2 p){vec3 c=texture2D(t,p).rgb*ex;return c/(1.+dot(c,Y));}float L(vec3 c){return sqrt(dot(c,Y));}
+  fragmentShader: `varying vec2 u;uniform sampler2D t,b;uniform vec2 px,k;uniform vec3 gl;uniform float ex,fade,sp,hurt;vec2 q;const vec3 Y=vec3(.2126,.7152,.0722);vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
+  vec3 T(vec2 p){vec3 c=texture2D(t,min(p,k-px*.5)).rgb*ex;return c/(1.+dot(c,Y));}float L(vec3 c){return sqrt(dot(c,Y));}
   // smooths the stair steps along edges, leaves and wires included, for a quarter of what multisampling costs. Works on squeezed colours, so that a lamp does not drown its edge
-  vec3 edge(vec2 px){vec3 m=T(u);float M=L(m),a=L(T(u-px)),b=L(T(u+vec2(px.x,-px.y))),c=L(T(u+vec2(-px.x,px.y))),d=L(T(u+px)),lo=min(M,min(min(a,b),min(c,d))),hi=max(M,max(max(a,b),max(c,d)));
-    if(hi-lo>max(.02,hi*.07)){vec2 v=vec2(c+d-a-b,a+c-b-d);v=clamp(v/(min(abs(v.x),abs(v.y))+max((a+b+c+d)*.03,.008)),-6.,6.)*px;vec3 n=(T(u-v/6.)+T(u+v/6.))*.5,w=n*.5+(T(u-v*.5)+T(u+v*.5))*.25;float l=L(w);m=l<lo||l>hi?n:w;}
+  vec3 edge(){vec3 m=T(q);float M=L(m),a=L(T(q-px)),b=L(T(q+vec2(px.x,-px.y))),c=L(T(q+vec2(-px.x,px.y))),d=L(T(q+px)),lo=min(M,min(min(a,b),min(c,d))),hi=max(M,max(max(a,b),max(c,d)));
+    if(hi-lo>max(.02,hi*.07)){vec2 v=vec2(c+d-a-b,a+c-b-d);v=clamp(v/(min(abs(v.x),abs(v.y))+max((a+b+c+d)*.03,.008)),-6.,6.)*px;vec3 n=(T(q-v/6.)+T(q+v/6.))*.5,w=n*.5+(T(q-v*.5)+T(q+v*.5))*.25;float l=L(w);m=l<lo||l>hi?n:w;}
     return m/(max(1.-dot(m,Y),.004)*ex);}
-  void main(){vec2 px=1./res,c=u-.5;float r2=dot(c,c);vec3 col=vec3(0.);
-    if(sp>.03&&r2>.03){for(int i=0;i<6;i++){float f=float(i)/6.;col+=texture2D(t,u-(c-vec2(0.,.02))*f*sp*(r2-.03)*1.6).rgb;}col/=6.;}else col=edge(px);
-    vec3 g=vec3(0.);for(int i=0;i<4;i++){vec2 k=vec2(i<2?-.5:.5,(i==0||i==2)?-.5:.5);g+=textureLod(b,u+k*12.*px,1.4).rgb+textureLod(b,u+k.yx*vec2(-1.,1.)*52.*px,3.4).rgb;}g/=8.;
+  void main(){vec2 c=u-.5;q=u*k;float r2=dot(c,c);vec3 col=vec3(0.);
+    if(sp>.03&&r2>.03){for(int i=0;i<6;i++){float f=float(i)/6.;col+=texture2D(t,(u-(c-vec2(0.,.02))*f*sp*(r2-.03)*1.6)*k).rgb;}col/=6.;}else col=edge();
+    vec3 g=vec3(0.);for(int i=0;i<4;i++){vec2 o=vec2(i<2?-.5:.5,(i==0||i==2)?-.5:.5);g+=textureLod(b,u+o*12.*gl.xy,1.4+gl.z).rgb+textureLod(b,u+o.yx*vec2(-1.,1.)*52.*gl.xy,3.4+gl.z).rgb;}g/=8.; // gl: the glow is as wide on every screen as on one of 720 lines
     col=mix(col,g,.07)+vec3(1.,.72,.48)*max(g-1.1/ex*.55,0.)*.28;col*=ex*1.32*(1.-r2*.55);col=aces(col);
     float y=dot(col,Y);col=mix(vec3(y),col,1.04);col=mix(col*vec3(.96,1.,1.04),col*vec3(1.035,1.,.94),smoothstep(.12,.75,y));col=pow(col,vec3(1./2.2));
     col+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/200.; // hides steps in the sky, too fine to see
@@ -70,9 +72,22 @@ function tunePicture(js, gap) { chipRead(); if (gap > 200) return; seeBeat(gap);
 let turned = false; const sideWanted = () => document.body.classList.contains('touch') && (opt.side ?? 1) === 1;
 const pt = e => turned ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY], boxOf = el => { const r = el.getBoundingClientRect(); return turned ? { left: r.top, right: r.bottom, top: innerWidth - r.right, width: r.height, height: r.width } : r; };
 function layout() { const W_ = innerWidth, H_ = innerHeight, b = document.body, c = b.classList; turned = sideWanted() && H_ > W_; const w = turned ? H_ : W_, h = turned ? W_ : H_; c.toggle('side', turned); b.style.width = turned ? w + 'px' : ''; b.style.height = turned ? h + 'px' : ''; b.style.setProperty('--vw', w/100 + 'px'); b.style.setProperty('--vh', h/100 + 'px'); c.toggle('nar', w <= 640); c.toggle('mid', w <= 820); c.toggle('low', h <= 520); c.toggle('sho', h > 520 && h <= 800 && w > 820); /* short: the results stand in two columns */ const t = document.getElementById('bturn'); t.hidden = !c.contains('touch') || W_ > H_; return [w, h]; }
-function resize() { if (!innerWidth || !innerHeight) return; const [w, h] = layout(), d = Math.min(picFix() || scale, picMax()), a = Math.max(2, Math.round(w*d)), b = Math.max(2, Math.round(h*d)); camera.aspect = w/h; camera.updateProjectionMatrix(); if (rt.width === a && rt.height === b && canvas.width === a) return;
-  renderer.setPixelRatio(1); renderer.setSize(a, b, false); rt.setSize(a, b); glow.setSize(a >> 2 || 1, b >> 2 || 1); post.uniforms.res.value.set(a, b); shrink.uniforms.px.value.set(1/a, 1/b); }
+/* new buffers stop the game for a tenth of a second. So they are made somewhat larger than the picture, which then takes up more or less of them:
+   it is drawn into their lower left corner, and the page stretches that corner over the screen */
+const used = { W: 0, H: 0, of: 0, w: 0, h: 0 };
+function resize(e, still) { if (!innerWidth || !innerHeight) return; const [w, h] = layout(), d = still || Math.min(picFix() || scale, picMax()); camera.aspect = w/h; camera.updateProjectionMatrix();
+  if (still || used.W !== w || used.H !== h || d > used.of || d < used.of*.45) { used.W = w; used.H = h; used.of = still || (picFix() ? d : Math.min(picMax(), d*1.3)); const A = Math.max(2, Math.round(w*used.of)), B = Math.max(2, Math.round(h*used.of)); renderer.setPixelRatio(1); renderer.setSize(A, B, false); rt.setSize(A, B); glow.setSize(A >> 2 || 1, B >> 2 || 1); PX.value.set(1/A, 1/B); post.uniforms.gl.value.set(h/w/720, 1/720, Math.log2(B/720)); }
+  const A = rt.width, B = rt.height, a = Math.min(A, Math.max(2, Math.round(w*d))), b = Math.min(B, Math.max(2, Math.round(h*d))); used.w = a; used.h = b; USE.value.set(a/A, b/B);
+  rt.viewport.set(0, 0, a, b); rt.scissor.set(0, 0, a, b); rt.scissorTest = true; renderer.setViewport(0, 0, a, b); renderer.setScissor(0, 0, a, b); renderer.setScissorTest(true); canvas.style.transform = a < A || b < B ? `scale(${A/a},${B/b})` : ''; }
+/* a picture to keep is drawn once at full size */
+function stillPicture(done) { const [w] = layout(); resize(null, Math.min(Math.max(devicePixelRatio || 1, 1920/w), 3840/w)); draw(); canvas.toBlob(b => done(b)); used.of = 0; resize(); draw(); }
 addEventListener('resize', resize);
+/* a shadow is drawn with a shader of its own. three.js would make it the first time such an object comes near, which stops the drive for up to half a second.
+   So every kind of caster is given its shadow material beforehand, and the shaders are made behind the loading page */
+const shadeOf = new Map(), SIDES = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
+function shadeMat(o) { const m = [o.material].flat()[0], cut = m.alphaTest > 0 && !!m.map, side = m.shadowSide ?? SIDES[m.side], k = [side, !!o.isInstancedMesh, !!o.instanceColor, cut && m.uuid].join(); let d = shadeOf.get(k); if (d) return d;
+  d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side }); if (cut) { d.map = m.map; d.alphaTest = m.alphaTest; m.addEventListener('dispose', () => { shadeOf.delete(k); d.dispose(); }); } else Object.defineProperty(d, 'map', { get: () => null, set() {} }); /* a picture without holes does not change a shadow */ shadeOf.set(k, d); return d; }
+function casters() { const L = new Map(); scene.traverse(o => { if (!o.isMesh || !o.castShadow) return; const d = o.customDepthMaterial ||= shadeMat(o), k = [d.id, !!o.isInstancedMesh, !!o.instanceColor].join(); if (!L.has(k)) L.set(k, Object.create(o, { material: { value: d } })); }); return { traverse: f => L.forEach(o => f(o)), traverseVisible() {} }; }
 let lodN = 0;
-function draw() { if (lodN++ % 6 === 0) lodStep(); air.uPx.value = rt.height/(2*Math.tan(camera.fov*Math.PI/360)); post.uniforms.ex.value = wx.exp*1.55*(1 + (bolt > .55 || (bolt > .1 && bolt < .3) ? 1.5 : 0));
+function draw() { if (lodN++ % 6 === 0) lodStep(); air.uPx.value = used.h/(2*Math.tan(camera.fov*Math.PI/360)); post.uniforms.ex.value = wx.exp*1.55*(1 + (bolt > .55 || (bolt > .1 && bolt < .3) ? 1.5 : 0));
   chipStart(); renderer.setRenderTarget(rt); renderer.render(scene, camera); quad.material = shrink; renderer.setRenderTarget(glow); renderer.render(postScene, postCam); quad.material = post; renderer.setRenderTarget(null); renderer.render(postScene, postCam); chipStop(); }
