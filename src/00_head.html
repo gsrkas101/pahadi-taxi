@@ -5,6 +5,7 @@
 <title>Pahadi Taxi</title>
 <meta name="claude:search" content="A 3D driving game on Himalayan and Nilgiri mountain roads. 64 roads in eight regions from Kullu to Ladakh, plus a road of the day and a road maker. Drive an Ambassador taxi, auto-rickshaw, motorbike, jeep, van, bus or truck; carry passengers, run bus services, haul goods, race a ghost or do a whole-region yatra. Keyboard, touch or gamepad.">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23e6ae1b'/%3E%3Cpath d='M3 25L12 10l5 8 4-6 8 13z' fill='%231b1c1a'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;800&family=Yatra+One&display=swap">
 <style>
 :root{color-scheme:light;--vw:1vw;--vh:1vh;--ink:#1b1c1a;--stone:#f3efe3;--line:#cfc8b4;--yel:#e6ae1b;--red:#a92a1c}
@@ -64,6 +65,8 @@ select{min-height:46px;border:1px solid var(--line);border-radius:8px;background
 .chips button{flex:none;min-height:40px;padding:4px 14px;border-radius:20px;font-size:15px;box-shadow:inset 0 0 0 1px var(--line)}
 .chips [aria-pressed=true]{background:var(--ink);color:#fff}
 #regs{padding-bottom:10px}
+body:not(.low):not(.nar) #regs{flex-wrap:wrap}
+.mr{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent)}.ml{-webkit-mask-image:linear-gradient(90deg,transparent,#000 44px);mask-image:linear-gradient(90deg,transparent,#000 44px)}.ml.mr{-webkit-mask-image:linear-gradient(90deg,transparent,#000 44px,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(90deg,transparent,#000 44px,#000 calc(100% - 44px),transparent)}
 .rk{background:var(--stone);border-radius:8px;padding:10px 14px;font-weight:600}
 #maker{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end;padding:6px 0 14px}
 #maker label{display:grid;gap:2px;font-size:14px}
@@ -136,7 +139,7 @@ input[type=range]{width:170px;accent-color:var(--red)}input[type=checkbox]{width
 .low .top h1{font-size:34px}.low .top{padding:10px 18px}.low .top p{display:none}.low .dock{padding:8px 18px;max-height:calc(var(--vh)*84)}.low .top{flex-wrap:nowrap;align-items:center}.low .top h1{white-space:nowrap}.low .rk{display:none}.low .tools button{padding:6px 12px}.low #regs{padding-bottom:6px}.low #list{padding-bottom:8px}.low .mile{min-height:86px}.low .trip{gap:4px 20px}.low .act{flex-wrap:nowrap;max-width:100%}.low #go{flex:none}
 .low #maker{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;padding-bottom:8px}.low #maker>*{flex:none}
 .low .pan .box:not(.wide){display:block;width:min(760px,100%);columns:2;column-gap:28px;padding:16px 22px}.low .pan .box:not(.wide)>*{break-inside:avoid;margin-bottom:8px}.low .pan .box:not(.wide)>button{display:block;width:100%;min-height:42px;padding:6px 18px}.low .pan .box:not(.wide) h2{font-size:28px}.low #over .stars svg{width:32px;height:32px}.low .rows div{padding:3px 0}.low #ohint{break-before:column}
-.touch #pause p{display:none}
+.touch #pause p{display:none}body:not(.touch) .ph{display:none}
 .low .mile{flex-basis:132px;background:linear-gradient(var(--yel) 0 20px,#fff 20px)}.low #ds{display:none}.low .trip h2{font-size:22px}.low.touch #dial{right:auto;left:98px;bottom:98px;transform:none;width:92px;height:92px}.low.touch #map{top:auto;bottom:104px;left:10px;width:74px;height:91px}.low #timeb{top:8px}.low #time{font-size:30px}
 .nar #wheel{width:158px;height:158px}.nar.touch.whl #dial{right:auto;left:16px;transform:none;bottom:116px;width:96px;height:96px}
 .low #wheel{width:158px;height:158px}.low.touch.whl #dial{left:auto;right:50%;transform:translateX(50%);bottom:6px;width:98px;height:98px}.low.touch.whl #map{left:12px;bottom:119px;width:76px;height:94px}.low.touch.whl.lefty #map{left:184px;bottom:10px;width:74px;height:91px}.nar.touch.whl.lefty #dial{left:auto;right:16px}
@@ -161,12 +164,12 @@ input[type=range]{width:170px;accent-color:var(--red)}input[type=checkbox]{width
 
 <section id="photo" class="scr" hidden><div><button id="pback">Back to driving</button><label>Lens <input id="pz" type="range" min="18" max="75" value="40"></label><button class="pri" id="psave">Save picture</button></div></section>
 
-<section id="pause" class="scr pan" hidden><div class="box"><h2>Paused</h2><button class="pri" id="resume">Carry on</button><button id="again">Start this road again</button><button id="pphoto">Photo mode</button><button id="pset">Settings</button><button id="quit">Back to menu</button>
+<section id="pause" class="scr pan" hidden><div class="box"><h2>Paused</h2><button class="pri" id="resume">Carry on</button><button id="unstick">Back on the road</button><button id="again">Start this road again</button><button id="pphoto">Photo mode</button><button id="pset">Settings</button><button id="quit">Back to menu</button>
   <p>Arrow keys or WASD drive. Space is the handbrake. H is the horn: cows move and trucks ahead let you pass. C changes the camera, R puts you back on the road, F stops time for a photo.</p></div></section>
 
 <section id="sett" class="scr pan" hidden><div class="box set"><h2>Settings</h2>
-  <label>Sound <input id="svol" type="range" min="0" max="1" step=".01"></label><label>Flute music <input id="smus" type="range" min="0" max="1" step=".01"></label><label>Film grain <input id="sgr" type="range" min="0" max="1" step=".01"></label>
-  <label>Phone steering <select id="swh"><option value="1">Wheel on the right</option><option value="2">Wheel on the left</option><option value="0">Arrow buttons</option></select></label><label>Phone screen <select id="ssd"><option value="1">Sideways</option><option value="0">Upright</option></select></label><label>Steering help <input id="shelp" type="checkbox"></label><label>Picture <select id="sq"><option value="1">Sharp</option><option value="0.8">Balanced</option><option value="0.6">Fast</option></select></label><label>Traffic <select id="str"><option value="0">Light</option><option value="1">Normal</option><option value="2">Heavy</option></select></label><label>Open every road and region <input id="sall" type="checkbox"></label>
+  <label>Sound <input id="svol" type="range" min="0" max="1" step=".01"></label><label>Flute music <input id="smus" type="range" min="0" max="1" step=".01"></label>
+  <label class="ph">Phone steering <select id="swh"><option value="1">Wheel on the right</option><option value="2">Wheel on the left</option><option value="0">Arrow buttons</option></select></label><label class="ph">Phone screen <select id="ssd"><option value="1">Sideways</option><option value="0">Upright</option></select></label><label>Steering help <input id="shelp" type="checkbox"></label><label>Picture <select id="sq"><option value="auto">Automatic</option><option value="sharp">Sharp</option><option value="balanced">Balanced</option><option value="fast">Fast</option></select></label><label>Traffic <select id="str"><option value="0">Light</option><option value="1">Normal</option><option value="2">Heavy</option></select></label><label>Open every road and region <input id="sall" type="checkbox"></label>
   <p>The horn (H) moves cows off the road and makes trucks ahead pull over. Taking corners gently keeps the passenger happy.</p><button class="pri" id="sback">Done</button></div></section>
 
 <section id="over" class="scr pan" hidden><div class="box"><h2 id="ot"></h2><div id="ostar"></div><div id="orow" class="rows"></div><div id="oach" hidden></div><p id="ohint"></p><button id="ofix" hidden></button><button class="pri" id="onext">Next road</button><button id="oagain">Drive it again</button><button id="ogar">Garage</button><button id="omenu">Back to menu</button></div></section>

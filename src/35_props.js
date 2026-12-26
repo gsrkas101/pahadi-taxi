@@ -35,11 +35,11 @@ function flagGate(s) { const p = at(s), P = [], C = [], F = [], N = 34, col = ne
 const poleM = std({ color: 0x6b5a46, roughness: .85 });
 function board(tex, s, d, w, h, y, face = 1, legs = true) { const p = at(s, d), g = new THREE.Group(); const m = std({ map: tex, roughness: .55, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: wx.night ? .10 : 0 }); m.userData.tmp = 1; const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, .05), [poleM, poleM, poleM, poleM, m, poleM]); b.position.y = y; b.castShadow = true; g.add(b);
   if (legs) for (const x of [-w*.36, w*.36]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, y+1.6, 6), poleM); l.position.set(x, (y-1.6)/2, -.05); g.add(l); }
-  g.position.set(p.x, p.y, p.z); g.rotation.y = -p.a - Math.PI/2*face; world.add(g); return g; }
+  bake(g); g.position.set(p.x, p.y, p.z); g.rotation.y = -p.a - Math.PI/2*face; world.add(g); return g; }
 function gateway(s, text) { const t = cv(1024, 160, (g, w, h) => { g.fillStyle = '#7b2418'; g.fillRect(0, 0, w, h); g.strokeStyle = '#e8b830'; g.lineWidth = 9; g.strokeRect(12, 12, w-24, h-24); g.fillStyle = '#f6ead0'; g.textAlign = 'center'; g.textBaseline = 'middle'; let z = 96; do { g.font = `400 ${z}px "Yatra One",${FONT}`; z -= 3; } while (g.measureText(text).width > w-110); g.fillText(text, w/2, h/2+6); });
   const p = at(s), g = new THREE.Group(), m = std({ map: t, roughness: .6, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: wx.night ? .35 : 0 }); m.userData.tmp = 1; for (const x of [-5.6, 5.6]) { const c = new THREE.Mesh(boxUV(.95, 10, .95, .5), stoneM); c.position.set(x, .6, 0); c.castShadow = true; g.add(c); }
   const b = new THREE.Mesh(new THREE.BoxGeometry(12.4, 1.45, .4), [slateM, slateM, slateM, slateM, m, m]); b.position.y = 5.7; b.castShadow = true; g.add(b); for (const q of [-1, 1]) { const r = new THREE.Mesh(boxUV(13.6, .14, 1.35, .3), slateM); r.position.set(0, 6.85, q*.52); r.rotation.x = q*.62; r.castShadow = true; g.add(r); }
-  g.position.set(p.x, p.y, p.z); g.rotation.y = -p.a - Math.PI/2; world.add(g); }
+  bake(g); g.position.set(p.x, p.y, p.z); g.rotation.y = -p.a - Math.PI/2; world.add(g); }
 function mileTex(name, km) { return cv(128, 160, (g, w, h) => { g.fillStyle = '#e9e6da'; g.fillRect(0, 0, w, h); g.fillStyle = '#dba917'; g.fillRect(0, 0, w, 56); g.fillStyle = '#191919'; g.textAlign = 'center'; let z = 30; do { g.font = `800 ${z}px ${FONT}`; z--; } while (g.measureText(name).width > w-14); g.fillText(name, w/2, 88); g.font = `800 46px ${FONT}`; g.fillText(km, w/2, 136); }); }
 
 /* -------------------------------------------------------------- hazards */

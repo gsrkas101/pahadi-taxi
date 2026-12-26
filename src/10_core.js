@@ -8,6 +8,9 @@ catch (e) { fail('This browser could not start WebGL, which the game needs.'); t
 document.body.prepend(renderer.domElement);
 const canvas = renderer.domElement;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.debug.checkShaderErrors = location.search.includes('debug'); // asking for the log makes the page wait for every shader
+/* matt surfaces see only a blur of the sky, which is the diffuse light already looked up: half the sky reads for the whole landscape */
+THREE.ShaderChunk.lights_fragment_maps = THREE.ShaderChunk.lights_fragment_maps.replace('radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );', 'radiance += material.roughness > .72 ? iblIrradiance * RECIPROCAL_PI : getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );');
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0xffffff, .001);
 const camera = new THREE.PerspectiveCamera(50, 1, .25, 12000);
@@ -30,7 +33,7 @@ function noiseTex(N = 256) { // tileable: R broad, G medium, B fine, A white
   const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 const U = { uNoise: { value: noiseTex() }, uTime: { value: 0 }, uScroll: { value: 0 }, uWipe: { value: 0 }, uPaint: { value: new THREE.Color() }, uTaxi: { value: 1 }, uRain: { value: 0 }, uCan: { value: .3 },
-  uWet: { value: 0 }, uSnow: { value: 700 }, uSnowRoad: { value: 0 }, uG1: { value: new THREE.Color() }, uG2: { value: new THREE.Color() } };
+  uWet: { value: 0 }, uSnow: { value: 700 }, uSnowRoad: { value: 0 }, uG1: { value: new THREE.Color() }, uG2: { value: new THREE.Color() }, uLod: { value: 118 } };
 
 /* gradient noise, -1..1 */
 const PG = new Float32Array(512), PI_ = new Uint8Array(512);
@@ -42,18 +45,18 @@ function n2(x, y) { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y
 /* ------------------------------------------------------------ sky, light */
 const SKY = { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uGnd: { value: new THREE.Color() }, uSun: { value: V(0, 1, 0) }, uSunC: { value: new THREE.Color() }, uCloud: { value: .5 }, uCloudC: { value: new THREE.Color() }, uStar: { value: 0 }, uNoise: U.uNoise, uTime: U.uTime };
 const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: SKY,
-  vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=(projectionMatrix*modelViewMatrix*vec4(position,1.)).xyww;}', // drawn last, at the far plane, so hidden sky costs nothing
   fragmentShader: `uniform sampler2D uNoise;uniform vec3 uTop,uHor,uGnd,uSun,uSunC,uCloudC;uniform float uCloud,uStar,uTime;varying vec3 d;
   float h(vec3 p){p=fract(p*vec3(443.9,397.3,491.2));p+=dot(p,p.yxz+19.19);return fract((p.x+p.y)*p.z);}
   void main(){vec3 n=normalize(d);float y=n.y;vec3 c=mix(uHor,uTop,pow(smoothstep(-.02,.75,y),.62));c=mix(c,uGnd,smoothstep(0.,-.12,y));
     float s=max(dot(n,uSun),0.);c+=uSunC*(pow(s,1400.)*24.+pow(s,60.)*.16+pow(s,6.)*.12);
     vec2 p=n.xz/(max(y,0.)+.16);float k=texture2D(uNoise,p*.045+uTime*.0009).r*.62+texture2D(uNoise,p*.15-uTime*.0006).g*.30+texture2D(uNoise,p*.6).b*.08;
     float m=smoothstep(1.02-uCloud,1.30-uCloud*.8,k+.22)*smoothstep(.0,.16,y);float lit=.72+.5*smoothstep(.75,.3,k)+pow(s,8.)*.5;c=mix(c,uCloudC*lit,m*.9);
-    if(uStar>0.&&y>0.){vec3 g=floor(n*190.);float st=step(.9972,h(g));c+=uStar*st*(1.-m)*vec3(.8,.88,1.)*(.4+.6*h(g+3.));}
+    if(uStar>0.&&y>0.){vec3 g=floor(n*190.),f=n*190.-g-.5;float st=step(.9972,h(g))*smoothstep(.62,.12,length(f))*1.5;c+=uStar*st*(1.-m)*vec3(.8,.88,1.)*(.4+.6*h(g+3.));}
     gl_FragColor=vec4(c,1.);}` });
-const sky = new THREE.Mesh(new THREE.SphereGeometry(9000, 40, 24), skyMat); sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
-const sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536); sun.shadow.bias = -.0006; sun.shadow.normalBias = .06;
-{ const c = sun.shadow.camera; c.left = c.bottom = -44; c.right = c.top = 44; c.near = 1; c.far = 260; } scene.add(sun, sun.target);
+const sky = new THREE.Mesh(new THREE.SphereGeometry(9000, 40, 24), skyMat); sky.renderOrder = 9; sky.frustumCulled = false; scene.add(sky);
+const sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true; const SHADE = { r: 42, n: 1152 }; /* metres each way, and pixels */ sun.shadow.mapSize.set(SHADE.n, SHADE.n); sun.shadow.bias = -.0007; sun.shadow.normalBias = .07;
+{ const c = sun.shadow.camera; c.left = c.bottom = -SHADE.r; c.right = c.top = SHADE.r; c.near = 1; c.far = 260; } scene.add(sun, sun.target);
 const lamp = new THREE.SpotLight(0xffdca8, 0, 95, .52, .75, 1.7); scene.add(lamp, lamp.target);
 const pmrem = new THREE.PMREMGenerator(renderer); let envRT = null;
 

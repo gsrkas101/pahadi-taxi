@@ -13,6 +13,7 @@ function curve(k) {
 }
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; };
 const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * .25; };
+const hyp = (a, b) => Math.sqrt(a * a + b * b); // Math.hypot is many times slower, and this runs half a million times
 const sstep = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 
 const hullW = curve([[-2.3,.50],[-2,.60],[-1.5,.70],[-1,.76],[-.3,.79],[.3,.78],[.8,.70],[1.2,.57],[1.6,.49],[1.95,.44]]);
@@ -31,32 +32,32 @@ function body(x, y, z, recess = true) {
   let h = smax(y - hullT(x) + .085 * (z / w0) * (z / w0), z - w0 + .36 * up * up + .55 * dn * dn, .17);
   h = smax(h, x - 1.865 + .32 * z * z + .55 * (y - .62) * (y - .62), .12);
   h = smax(h, -2.215 + .16 * z * z + .55 * up * up - x, .15);
-  // front fenders, with the round lamp pod at the tip
-  const fz = Math.abs(z - fendZ(x)), fy = y - .73;
-  let f = smax(y - fendT(x), fz - .188 + .25 * dn * dn, .25);
-  f = smax(f, x - 1.915 + .9 * fz * fz + (fy > 0 ? .9 : .35) * fy * fy, .10);
-  f = smax(f, -.6 - x, .2);
-  h = smin(h, f, .075);
-  const pr = Math.hypot(y - .748, z - .635);
-  h = smin(h, Math.max(pr - .112, Math.abs(x - 1.80) - .125), .045);
+  // front fenders, with the round lamp pod at the tip. Each part is left out where it is too far off to matter
+  if (x > -.9) {
+    const fz = Math.abs(z - fendZ(x)), fy = y - .73;
+    let f = smax(y - fendT(x), fz - .188 + .25 * dn * dn, .25);
+    f = smax(f, x - 1.915 + .9 * fz * fz + (fy > 0 ? .9 : .35) * fy * fy, .10);
+    h = smin(h, smax(f, -.6 - x, .2), .075);
+  }
+  if (x > 1.35) h = smin(h, Math.max(hyp(y - .748, z - .635) - .112, Math.abs(x - 1.80) - .125), .045);
   // rear fenders
-  const rz = Math.abs(z - rearZ(x));
-  let r = smax(y - rearT(x), rz - .186 + .25 * dn * dn, .19);
-  r = smax(r, -2.235 + .7 * rz * rz + .5 * (y - .72) * (y - .72) - x, .09);
-  r = smax(r, x + .45, .2);
-  h = smin(h, r, .07);
+  if (x < -.1) {
+    const rz = Math.abs(z - rearZ(x));
+    let r = smax(y - rearT(x), rz - .186 + .25 * dn * dn, .19);
+    r = smax(r, -2.235 + .7 * rz * rz + .5 * (y - .72) * (y - .72) - x, .09);
+    h = smin(h, smax(r, x + .45, .2), .07);
+  }
   // cabin
-  const cy = y - 1.0;
-  let c = smax(y - roofT(x) + .16 * z * z, z - .722 + (cy > 0 ? .20 * cy + .36 * cy * cy : -.12 * cy), .17);
-  c = smax(c, (x - .70 + .93 * (y - 1.03) + .26 * z * z) * .73, .11);
-  c = smax(c, (-1.50 + .92 * (y - 1.03) + .24 * z * z + .25 * cy * Math.abs(cy) - x) * .73, .17);
-  c = Math.max(c, .8 - y);
-  h = smin(h, c, .10);
+  if (y > .42) {
+    const cy = y - 1.0;
+    let c = smax(y - roofT(x) + .16 * z * z, z - .722 + (cy > 0 ? .20 * cy + .36 * cy * cy : -.12 * cy), .17);
+    c = smax(c, (x - .70 + .93 * (y - 1.03) + .26 * z * z) * .73, .11);
+    c = smax(c, (-1.50 + .92 * (y - 1.03) + .24 * z * z + .25 * cy * Math.abs(cy) - x) * .73, .17);
+    h = smin(h, Math.max(c, .8 - y), .10);
+  }
   // wheel arches with a rolled lip
-  const a1 = Math.hypot(x - AX, y - WY), a2 = Math.hypot(x + AX, y - WY);
-  h = smin(h, Math.hypot(a1 - .405, z - .822) - .012, .035);
-  h = smax(h, -Math.max(a1 - .392, .47 - z), .014);
-  h = smax(h, -Math.max(smax(a2 - .392, y - .575, .10), .47 - z), .014);
+  if (x > .5) { const a1 = hyp(x - AX, y - WY); h = smin(h, hyp(a1 - .405, z - .822) - .012, .035); h = smax(h, -Math.max(a1 - .392, .47 - z), .014); }
+  else if (x < -.5) h = smax(h, -Math.max(smax(hyp(x + AX, y - WY) - .392, y - .575, .10), .47 - z), .014);
   h = smax(h, .285 - y, .05);
   // sunken grille opening
   if (recess && x > 1.5) h += .045 * (1 - sstep(-.012, .004, grille(y, z)));
@@ -67,21 +68,23 @@ const surfX = (y, z, d = 1) => { let b = 2.4 * d; while (Math.abs(b) > .02 && bo
 const surfZ = (x, y) => { let a = 0, b = 1.1; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; body(x, y, m, false) < 0 ? a = m : b = m; } return a; };
 const surfY = (x, z) => { let a = .7, b = 1.8; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; body(x, m, z, false) < 0 ? a = m : b = m; } return a; };
 
-/* Surface nets: turn the shape function into a smooth mesh */
+/* Surface nets: turn the shape function into a smooth mesh. Both sides of the car are alike, so the slow part is done for one */
 function meshBody(h = .0175) {
-  const x0 = -2.4, y0 = .2, nz2 = Math.ceil(.92 / h), nx = Math.ceil(4.5 / h), ny = Math.ceil(1.48 / h), nz = nz2 * 2 + 1;
+  const x0 = -2.4, y0 = .2, nz2 = Math.ceil(.92 / h), nx = Math.ceil(4.5 / h), ny = Math.ceil(1.48 / h), nz = nz2 * 2 + 1, B = 4;
   const F = new Float32Array(nx * ny * nz), id = (i, j, k) => (i * ny + j) * nz + k;
-  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (let k = 0; k <= nz2; k++) {
-    const v = body(x0 + i * h, y0 + j * h, k * h); F[id(i, j, nz2 + k)] = v; F[id(i, j, nz2 - k)] = v;
+  // one look is enough for a block of points that lies well clear of the surface
+  for (let I = 0; I < nx; I += B) for (let J = 0; J < ny; J += B) for (let Q = 0; Q <= nz2; Q += B) {
+    const v0 = body(x0 + (I + 1.5) * h, y0 + (J + 1.5) * h, (Q + 1.5) * h), clear = Math.abs(v0) > B * h * 1.9;
+    for (let i = I; i < Math.min(nx, I + B); i++) for (let j = J; j < Math.min(ny, J + B); j++) for (let k = Q; k <= Math.min(nz2, Q + B - 1); k++) { const v = clear ? v0 : body(x0 + i * h, y0 + j * h, k * h); F[id(i, j, nz2 + k)] = v; F[id(i, j, nz2 - k)] = v; }
   }
-  const map = new Int32Array(nx * ny * nz).fill(-1), pos = [], idx = [], c = new Float32Array(8);
+  const map = new Int32Array(nx * ny * nz).fill(-1), pos = [], idx = [], twin = [], c = new Float32Array(8);
   for (let i = 0; i < nx-1; i++) for (let j = 0; j < ny-1; j++) for (let k = 0; k < nz-1; k++) {
     let neg = 0; for (let q = 0; q < 8; q++) { c[q] = F[id(i + (q&1), j + (q>>1&1), k + (q>>2))]; if (c[q] < 0) neg++; }
     if (!neg || neg === 8) continue;
     let sx = 0, sy = 0, sz = 0, n = 0;
     for (let q = 0; q < 8; q++) for (let b = 0; b < 3; b++) { const r = q | 1 << b; if (r === q || c[q] < 0 === c[r] < 0) continue;
       const t = c[q] / (c[q] - c[r]); sx += (q&1) + (b===0?t:0); sy += (q>>1&1) + (b===1?t:0); sz += (q>>2) + (b===2?t:0); n++; }
-    map[id(i, j, k)] = pos.length / 3;
+    twin.push(k < nz2 ? -1 : map[id(i, j, 2 * nz2 - 1 - k)]); map[id(i, j, k)] = pos.length / 3;
     pos.push(x0 + (i + sx/n) * h, y0 + (j + sy/n) * h, (k - nz2 + sz/n) * h);
   }
   const quad = (a, b, c, d, f) => f ? idx.push(a, b, c, a, c, d) : idx.push(a, c, b, a, d, c);
@@ -93,16 +96,15 @@ function meshBody(h = .0175) {
   }
   const n = pos.length / 3, nor = new Float32Array(n * 3), ao = new Float32Array(n), e = .005;
   for (let v = 0; v < n; v++) {
+    const w = twin[v]; if (w < 0) continue;
     let [x, y, z] = [pos[v*3], pos[v*3+1], pos[v*3+2]], gx, gy, gz, g;
-    for (let it = 0; it < 3; it++) {
-      gx = body(x+e,y,z) - body(x-e,y,z); gy = body(x,y+e,z) - body(x,y-e,z); gz = body(x,y,z+e) - body(x,y,z-e);
-      g = Math.hypot(gx, gy, gz) || 1; if (it === 2) break;
-      const d = clamp(body(x, y, z) / (g / (2*e)), -h*.6, h*.6); x -= gx/g*d; y -= gy/g*d; z -= gz/g*d;
-    }
+    { const b = body(x, y, z); gx = body(x+e,y,z) - b; gy = body(x,y+e,z) - b; gz = body(x,y,z+e) - b; g = Math.sqrt(gx*gx + gy*gy + gz*gz) || 1; const d = clamp(b / (g / e), -h*.6, h*.6); x -= gx/g*d; y -= gy/g*d; z -= gz/g*d; }
+    gx = body(x+e,y,z) - body(x-e,y,z); gy = body(x,y+e,z) - body(x,y-e,z); gz = body(x,y,z+e) - body(x,y,z-e); g = Math.sqrt(gx*gx + gy*gy + gz*gz) || 1;
     pos[v*3] = x; pos[v*3+1] = y; pos[v*3+2] = z;
     gx /= g; gy /= g; gz /= g; nor[v*3] = gx; nor[v*3+1] = gy; nor[v*3+2] = gz;
     let o = 0; for (let s = 1; s <= 4; s++) { const d = .045 * s; o += Math.max(0, d - body(x+gx*d, y+gy*d, z+gz*d)) / d / 4; }
     ao[v] = clamp(1 - o * 1.25, .08, 1) * (.35 + .65 * sstep(.2, .75, y + gy * .3));
+    pos[w*3] = x; pos[w*3+1] = y; pos[w*3+2] = -z; nor[w*3] = gx; nor[w*3+1] = gy; nor[w*3+2] = -gz; ao[w] = ao[v];
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -139,11 +141,11 @@ float glassD(vec3 p,out float kind){
 }
 // rain beads: returns normal offset (xy) and coverage (z)
 vec3 beads(vec2 p,float s,float dens){
-  vec2 g=p*s,i=floor(g),f=fract(g)-.5; float h=hash1(i);
-  if(h>dens*uRain)return vec3(0.);
+  vec2 g=p*s,i=floor(g),f=fract(g)-.5; float h=hash1(i),far=smoothstep(.22,.6,length(fwidth(g))); // drops smaller than a pixel are only a haze
+  vec3 haze=vec3(0.,0.,.16*dens*uRain*far); if(h>dens*uRain||far>.99)return haze;
   vec2 c=vec2(hash1(i+7.1),hash1(i+3.7))-.5; f-=c*.5;
   float r=.12+.24*hash1(i+1.9),d=length(f)/r; float m=1.-smoothstep(.7,1.,d);
-  return vec3(f/r*m,m);
+  return mix(vec3(f/r*m,m),haze,far);
 }
 float seg(float d,float w){float a=fwidth(d)*.8;return 1.-smoothstep(w-a,w+a,abs(d));}
 `;
@@ -238,7 +240,7 @@ const dark = new THREE.MeshStandardMaterial({ color: 0x17130f, roughness: .9, en
 
 /* ------------------------------------------------------------ car parts */
 const car = new THREE.Group(), shell = new THREE.Group(); scene.add(car); car.add(shell);
-const bodyGeo = meshBody(.024), bodyLow = meshBody(.05);
+const bodyGeo = meshBody(.03), bodyLow = meshBody(.05);
 // only the triangles around the windows, for the glass pass
 function glassOnly(g) { const p = g.attributes.position, ix = g.index.array, o = []; for (let i = 0; i < ix.length; i += 3) { const y = p.getY(ix[i]); if (y > 1.03 && y < 1.52) o.push(ix[i], ix[i+1], ix[i+2]); } const n = new THREE.BufferGeometry(); for (const k in g.attributes) n.setAttribute(k, g.attributes[k]); n.setIndex(o); return n; }
 const glassGeo = glassOnly(bodyGeo), glassLow = glassOnly(bodyLow);
@@ -320,7 +322,7 @@ for (const d of [1, -1]) { const m = new THREE.MeshStandardMaterial({ map: plate
 const sign = new THREE.Group(); shell.add(sign);
 { const c = document.createElement('canvas'); c.width = 256; c.height = 80; const g = c.getContext('2d'); g.fillStyle = '#e8dfc2'; g.fillRect(0, 0, 256, 80); g.fillStyle = '#151515'; g.font = '800 62px Arial,sans-serif'; g.textAlign = 'center'; g.fillText('TAXI', 128, 62);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const f = new THREE.MeshStandardMaterial({ map: t, emissive: 0xffe2a0, emissiveMap: t, emissiveIntensity: .7, roughness: .4 });
-  const b = add(new THREE.BoxGeometry(.09, .10, .32), [f, f, dark, dark, dark, dark], .02, 1.635, 0, sign); b.castShadow = false; }
+  const q = new THREE.BoxGeometry(.09, .10, .32); q.clearGroups(); q.addGroup(0, 12, 0); q.addGroup(12, 24, 1); add(q, [f, dark], .02, 1.635, 0, sign); }
 
 // cabin: benches, dash, wheel, driver (right-hand drive)
 {
@@ -345,22 +347,22 @@ const wipers = [];
 for (const z of [.30, -.26]) {
   const g = new THREE.Group(); g.position.set(surfX(1.095, z) + .012, 1.095, z); g.rotation.z = Math.atan(.93); shell.add(g);
   const a = new THREE.Group(); g.add(a);
-  add(new THREE.CylinderGeometry(.013, .016, .03, 12), steel, .0, 0, 0, a).rotation.z = Math.PI / 2;
-  add(new THREE.BoxGeometry(.006, .28, .009), steel, .016, .14, 0, a);
-  add(new THREE.BoxGeometry(.016, .36, .008), rubber, .004, .29, 0, a); wipers.push(a);
+  add(mergeGeometries([put(new THREE.CylinderGeometry(.013, .016, .03, 12), 0, 0, 0, 0, 0, Math.PI / 2), put(new THREE.BoxGeometry(.006, .28, .009), .016, .14, 0), put(new THREE.BoxGeometry(.016, .36, .008), .004, .29, 0)]), rubber, 0, 0, 0, a); wipers.push(a);
 }
 // wheels
 const wheels = [];
 {
-  const tyre = new THREE.LatheGeometry([[.205,-.062],[.235,-.082],[.285,-.085],[.312,-.070],[.323,-.045],[.325,0],[.323,.045],[.312,.070],[.285,.085],[.235,.082],[.205,.062]].map(p => new THREE.Vector2(...p)), 64); tyre.rotateX(Math.PI / 2);
-  const rim = new THREE.LatheGeometry([[0,.018],[.10,.02],[.118,.036],[.15,.034],[.172,.012],[.190,.016],[.196,.058],[.212,.066],[.214,.050],[.20,-.06]].map(p => new THREE.Vector2(...p)), 56); rim.rotateX(Math.PI / 2);
-  const cap = new THREE.LatheGeometry([[0,.088],[.03,.086],[.05,.074],[.085,.066],[.112,.052],[.122,.034]].map(p => new THREE.Vector2(...p)), 48); cap.rotateX(Math.PI / 2);
-  const rimMat = patch(new THREE.MeshStandardMaterial({ color: 0x85847c, roughness: .42, metalness: .2, envMapIntensity: .6, side: THREE.DoubleSide }));
-  for (const x of [AX, -AX]) for (const s of [-1, 1]) {
+  const tyre = new THREE.LatheGeometry([[.205,-.062],[.235,-.082],[.285,-.085],[.312,-.070],[.323,-.045],[.325,0],[.323,.045],[.312,.070],[.285,.085],[.235,.082],[.205,.062]].map(p => new THREE.Vector2(...p)), 40); tyre.rotateX(Math.PI / 2);
+  const rim = new THREE.LatheGeometry([[0,.018],[.10,.02],[.118,.036],[.15,.034],[.172,.012],[.190,.016],[.196,.058],[.212,.066],[.214,.050],[.20,-.06]].map(p => new THREE.Vector2(...p)), 36); rim.rotateX(Math.PI / 2);
+  const cap = new THREE.LatheGeometry([[0,.088],[.03,.086],[.05,.074],[.085,.066],[.112,.052],[.122,.034]].map(p => new THREE.Vector2(...p)), 32); cap.rotateX(Math.PI / 2);
+  const dye = (g, c, k = new THREE.Color(c)) => { g = put(g); const a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = k.r; a[i+1] = k.g; a[i+2] = k.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+  const wheelM = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: .1, envMapIntensity: .6, side: THREE.DoubleSide })), bolts = Array.from({ length: 10 }, (_, i) => dye(new THREE.CylinderGeometry(.016, .016, .006, 8).rotateX(Math.PI / 2).translate(Math.cos(i / 10 * 6.283) * .16, Math.sin(i / 10 * 6.283) * .16, .028), 0x17130f));
+  const wheelAll = mergeGeometries([dye(tyre, 0x0c0c0c), dye(rim, 0x85847c), ...bolts]);
+  for (const x of [AX, -AX]) for (const s of x > 0 ? [-1, 1] : [0]) { // the back pair turns as one
+    const pair = g => s ? g : mergeGeometries([g.clone().translate(0, 0, .672), g.clone().rotateY(Math.PI).translate(0, 0, -.672)]);
     const st = new THREE.Group(); st.position.set(x, WY, s * .672); car.add(st); const w = new THREE.Group(); st.add(w); if (s < 0) st.rotation.y = Math.PI;
-    add(tyre, rubber, 0, 0, 0, w); add(rim, rimMat, 0, 0, 0, w); add(cap, chrome, 0, 0, 0, w);
-    for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; const h = add(new THREE.CylinderGeometry(.016, .016, .006, 12), dark, Math.cos(a) * .16, Math.sin(a) * .16, .028, w); h.rotation.x = Math.PI / 2; }
-    wheels.push({ w, s, st });
+    add(pair(wheelAll), wheelM, 0, 0, 0, w); add(pair(cap), chrome, 0, 0, 0, w);
+    wheels.push({ w, s: s || 1, st });
   }
 }
 
