@@ -1,0 +1,4 @@
+__pycache__/
+_test.js
+# one-off importer: running it again would undo later edits to 20_car.js
+src/import_car.py

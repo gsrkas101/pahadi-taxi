@@ -1,0 +1,67 @@
+# Pahadi Taxi
+
+A 3D driving game on Indian mountain roads, made with three.js. It runs in the browser on a computer or a phone.
+
+![The main menu, with an Ambassador taxi in Ladakh](docs/menu.jpg)
+
+- 64 roads in 8 regions, from Kullu to Ladakh, plus a road of the day and a road maker
+- An endless road: every tunnel comes out in another region
+- 8 vehicles: Ambassador, auto-rickshaw, hatchback, motorbike, jeep, tempo traveller, bus and truck
+- 7 ways to play: taxi, bus service, goods, time trial, yatra, endless and free drive
+- Rain, fog, snow, storms and night, with cows, sheep, yaks and one elephant with right of way
+
+## Play
+
+Open `index.html` in a browser. It needs an internet connection, because three.js and the fonts load from a CDN.
+
+To serve it locally instead:
+
+```
+python -m http.server 8767
+```
+
+Then go to http://localhost:8767.
+
+## Controls
+
+| Action | Keyboard | Phone |
+| --- | --- | --- |
+| Steer | Left and right arrows, or A and D | Turn the wheel, or slide from its middle |
+| Go, brake | Up and down arrows, or W and S | Go, Brake |
+| Handbrake | Space | |
+| Horn | H | Middle of the wheel |
+| Camera | C | Camera |
+| Back on the road | R | |
+| Photo mode | F | Pause, then Photo mode |
+| Pause | Esc or P | Pause |
+
+A standard gamepad should also work, but it has not been tested.
+
+On a phone the game plays sideways, even with rotation locked. "Turn screen" in the menu changes that.
+
+![Driving on a phone, with the steering wheel on screen](docs/phone.jpg)
+
+## Change the game
+
+Edit the files in `src/`, then run:
+
+```
+python build.py
+```
+
+This joins them into `index.html`. Do not edit `index.html` by hand, because the next build overwrites it.
+
+| File | What is in it |
+| --- | --- |
+| `00_head.html` | Page, menus and styles |
+| `10_core.js` | Renderer, sky, weather |
+| `20_car.js` | The Ambassador |
+| `25_regions.js` | Regions and their roads |
+| `30_world.js`, `31_flora.js` | Road survey, terrain, trees |
+| `35_props.js`, `36_landmarks.js`, `37_tunnel.js` | Walls, signs, villages, bridges, tunnels |
+| `40_traffic.js`, `41_vehicles.js` | Traffic and the other vehicles |
+| `50_fx.js`, `60_audio.js` | Picture effects and sound |
+| `65_career.js` | Jobs, saved game, badges, endless road |
+| `70_game.js`, `80_ui.js` | Driving, rules, input, menus |
+
+The saved game is kept in the browser's local storage.
