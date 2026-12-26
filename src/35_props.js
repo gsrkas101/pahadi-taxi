@@ -102,7 +102,7 @@ function furnish(def, checkpoints) {
 const stoneD = std({ map: stoneT, roughness: .95, side: THREE.DoubleSide });
 const mileM = std({ color: 0xdedacb, roughness: .8 });
 const mileG = (() => { const s = new THREE.Shape(); s.moveTo(-.24, 0); s.lineTo(-.24, .52); s.absarc(0, .52, .24, Math.PI, 0, true); s.lineTo(.24, 0); const g = new THREE.ExtrudeGeometry(s, { depth: .16, bevelEnabled: false }); g.translate(0, 0, -.08);
-  const face = new THREE.ShapeGeometry(s), u = face.attributes.uv, p = face.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, p.getX(i)/.48+.5, p.getY(i)/.76); face.translate(0, 0, .082); const a = g.toNonIndexed(), b = face.toNonIndexed(), o = mergeGeometries([a, b], true); return o; })();
+  const face = new THREE.ShapeGeometry(s), u = face.attributes.uv, p = face.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, p.getX(i)/.48+.5, p.getY(i)/.76); face.translate(0, 0, .082); const a = g.index ? g.toNonIndexed() : g, b = face.toNonIndexed(), o = mergeGeometries([a, b], true); return o; })();
 
 for (const g of [mileG, flat, cowG, coinG]) KEEP.add(g); for (const h of HOUSES) for (const g of [h.st, h.up, h.rf]) KEEP.add(g);
 function clearWorld() { world.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (o.isMesh && !KEEP.has(o.geometry)) o.geometry.dispose(); if (o.isMesh) for (const m of [].concat(o.material)) if (m.userData.tmp) { m.map?.dispose(); m.dispose(); } }); scene.remove(world); world = new THREE.Group(); scene.add(world); }

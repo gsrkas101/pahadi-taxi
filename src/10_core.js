@@ -1,12 +1,14 @@
 /* ================================================================= core */
 const $ = id => document.getElementById(id);
-const fail = m => { $('load').classList.remove('off'); $('loadt').textContent = m; };
+const fail = m => { $('load').classList.remove('off'); $('load').dataset.why = 1; $('loadt').textContent = m; };
 await new Promise(r => setTimeout(r, 30));
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); }
 catch (e) { fail('This browser could not start WebGL, which the game needs.'); throw e; }
 document.body.prepend(renderer.domElement);
 const canvas = renderer.domElement;
+/* after sleep or a driver restart the graphics chip can forget everything. Progress is saved, so the page simply starts afresh */
+canvas.addEventListener('webglcontextlost', () => fail('The graphics chip was reset. One moment…')); canvas.addEventListener('webglcontextrestored', () => location.reload());
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.debug.checkShaderErrors = location.search.includes('debug'); // asking for the log makes the page wait for every shader
 /* matt surfaces see only a blur of the sky, which is the diffuse light already looked up: half the sky reads for the whole landscape */
