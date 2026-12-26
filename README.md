@@ -2,6 +2,10 @@
 
 A 3D driving game on Indian mountain roads, made with three.js. It runs in the browser on a computer or a phone.
 
+[![Download the game](docs/download.svg)](https://github.com/gsrkas101/pahadi-taxi/releases/latest/download/Pahadi-Taxi.html)
+
+One file, about 1 MB. Open it when it has downloaded and the game starts in your browser. Nothing to install, and it works offline.
+
 ![The main menu, with an Ambassador taxi in Ladakh](docs/menu.jpg)
 
 - 64 roads in 8 regions, from Kullu to Ladakh, plus a road of the day and a road maker
@@ -9,18 +13,6 @@ A 3D driving game on Indian mountain roads, made with three.js. It runs in the b
 - 8 vehicles: Ambassador, auto-rickshaw, hatchback, motorbike, jeep, tempo traveller, bus and truck
 - 7 ways to play: taxi, bus service, goods, time trial, yatra, endless and free drive
 - Rain, fog, snow, storms and night, with cows, sheep, yaks and one elephant with right of way
-
-## Play
-
-Open `index.html` in a browser. It needs an internet connection, because three.js and the fonts load from a CDN.
-
-To serve it locally instead:
-
-```
-python -m http.server 8767
-```
-
-Then go to http://localhost:8767.
 
 ## Controls
 
@@ -49,7 +41,7 @@ Edit the files in `src/`, then run:
 python build.py
 ```
 
-This joins them into `index.html`. Do not edit `index.html` by hand, because the next build overwrites it.
+This joins them into `index.html`, which you can open to try the change. It loads three.js and the fonts from the internet. Do not edit `index.html` by hand, because the next build overwrites it.
 
 | File | What is in it |
 | --- | --- |
@@ -64,4 +56,16 @@ This joins them into `index.html`. Do not edit `index.html` by hand, because the
 | `65_career.js` | Jobs, saved game, badges, endless road |
 | `70_game.js`, `80_ui.js` | Driving, rules, input, menus |
 
+To make the one-file download again, run `npm install` once, then:
+
+```
+npm run release
+```
+
+This writes `dist/Pahadi-Taxi.html`, with three.js and the fonts inside.
+
 The saved game is kept in the browser's local storage.
+
+## Made with
+
+[three.js](https://threejs.org) (MIT licence), and the fonts Mukta and Yatra One (SIL Open Font License).

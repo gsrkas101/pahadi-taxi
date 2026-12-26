@@ -1,0 +1,8 @@
+{
+  "name": "pahadi-taxi",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "release": "python build.py && node release.mjs" },
+  "devDependencies": { "esbuild": "^0.25.0", "three": "0.169.0" }
+}
