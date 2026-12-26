@@ -41,7 +41,9 @@ const post = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uni
     if(hi-lo>max(.02,hi*.07)){vec2 v=vec2(c+d-a-b,a+c-b-d);v=clamp(v/(min(abs(v.x),abs(v.y))+max((a+b+c+d)*.03,.008)),-6.,6.)*px;vec3 n=(T(q-v/6.)+T(q+v/6.))*.5,w=n*.5+(T(q-v*.5)+T(q+v*.5))*.25;float l=L(w);m=l<lo||l>hi?n:w;}
     return m/(max(1.-dot(m,Y),.004)*ex);}
   void main(){vec2 c=u-.5;q=u*k;float r2=dot(c,c);vec3 col=vec3(0.);
-    if(sp>.03&&r2>.03){for(int i=0;i<6;i++){float f=float(i)/6.;col+=texture2D(t,(u-(c-vec2(0.,.02))*f*sp*(r2-.03)*1.6)*k).rgb;}col/=6.;}else col=edge();
+    // speed blur: read from the small picture, each step as coarse as it is long, so the steps run into one another instead of showing as copies
+    vec2 v=(c-vec2(0.,.02))*sp*max(r2-.03,0.)*1.33;float len=length(v/gl.xy),w=smoothstep(1.5,8.,len);
+    if(w<1.)col=edge();if(w>0.){vec3 s=vec3(0.);float o=max(log2(max(len,1.)/32.)+1.,0.)+gl.z;for(int i=0;i<8;i++)s+=textureLod(b,u-v*(float(i)+.5)/8.,o).rgb;col=mix(col,s/8.,w);}
     vec3 g=vec3(0.);for(int i=0;i<4;i++){vec2 o=vec2(i<2?-.5:.5,(i==0||i==2)?-.5:.5);g+=textureLod(b,u+o*12.*gl.xy,1.4+gl.z).rgb+textureLod(b,u+o.yx*vec2(-1.,1.)*52.*gl.xy,3.4+gl.z).rgb;}g/=8.; // gl: the glow is as wide on every screen as on one of 720 lines
     col=mix(col,g,.07)+vec3(1.,.72,.48)*max(g-1.1/ex*.55,0.)*.28;col*=ex*1.32*(1.-r2*.55);col=aces(col);
     float y=dot(col,Y);col=mix(vec3(y),col,1.04);col=mix(col*vec3(.96,1.,1.04),col*vec3(1.035,1.,.94),smoothstep(.12,.75,y));col=pow(col,vec3(1./2.2));
@@ -67,7 +69,7 @@ function tunePicture(js, gap) { chipRead(); if (gap > 200) return; seeBeat(gap);
     if (!beat.two && F < 14 && s < scale && s < .72*Math.min(1, picMax())) { beat.two = true; chip.cap = 0; return; } if (beat.two && scale > picMax()*.98 && chip.ms < budget(false)*.5) beat.two = false; }
   else if (chip.tried) { if (chip.gap > chip.tried.gap*.93) { s = chip.tried.s; chip.floor = s; } chip.tried = null; } // no faster for being smaller: put it back
   else if (chip.gap > F*1.4 && scale > (chip.floor || 0)) { chip.tried = { s: scale, gap: chip.gap }; s = scale*.85; } else if (chip.gap < F*1.05 && scale < 1) s = scale*1.05;
-  s = clamp(s, .62, picMax()); if (Math.abs(s/scale-1) < .045) return; scale = s; opt.sc = +s.toFixed(3); chip.n = 0; chip.wait = chip.ext ? 1100 : 2200; resize(); }
+  s = clamp(s, .62, picMax()); if (Math.abs(s/scale-1) < .045) return; scale = s; opt.sc = +s.toFixed(3); chip.n = 0; chip.wait = chip.ext ? 1100 : 2200; chip.next = true; } /* the new size waits for the next picture: this one is already drawn */
 /* on a phone held upright the page can be turned a quarter, so the game is always played sideways */
 let turned = false; const sideWanted = () => document.body.classList.contains('touch') && (opt.side ?? 1) === 1;
 const pt = e => turned ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY], boxOf = el => { const r = el.getBoundingClientRect(); return turned ? { left: r.top, right: r.bottom, top: innerWidth - r.right, width: r.height, height: r.width } : r; };
@@ -89,5 +91,5 @@ function shadeMat(o) { const m = [o.material].flat()[0], cut = m.alphaTest > 0 &
   d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side }); if (cut) { d.map = m.map; d.alphaTest = m.alphaTest; m.addEventListener('dispose', () => { shadeOf.delete(k); d.dispose(); }); } else Object.defineProperty(d, 'map', { get: () => null, set() {} }); /* a picture without holes does not change a shadow */ shadeOf.set(k, d); return d; }
 function casters() { const L = new Map(); scene.traverse(o => { if (!o.isMesh || !o.castShadow) return; const d = o.customDepthMaterial ||= shadeMat(o), k = [d.id, !!o.isInstancedMesh, !!o.instanceColor].join(); if (!L.has(k)) L.set(k, Object.create(o, { material: { value: d } })); }); return { traverse: f => L.forEach(o => f(o)), traverseVisible() {} }; }
 let lodN = 0;
-function draw() { if (lodN++ % 6 === 0) lodStep(); air.uPx.value = used.h/(2*Math.tan(camera.fov*Math.PI/360)); post.uniforms.ex.value = wx.exp*1.55*(1 + (bolt > .55 || (bolt > .1 && bolt < .3) ? 1.5 : 0));
+function draw() { if (chip.next) { chip.next = false; resize(); } if (lodN++ % 6 === 0) lodStep(); air.uPx.value = used.h/(2*Math.tan(camera.fov*Math.PI/360)); post.uniforms.ex.value = wx.exp*1.55*(1 + (bolt > .55 || (bolt > .1 && bolt < .3) ? 1.5 : 0));
   chipStart(); renderer.setRenderTarget(rt); renderer.render(scene, camera); quad.material = shrink; renderer.setRenderTarget(glow); renderer.render(postScene, postCam); quad.material = post; renderer.setRenderTarget(null); renderer.render(postScene, postCam); chipStop(); }

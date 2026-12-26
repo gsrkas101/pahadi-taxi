@@ -13,6 +13,8 @@ One file, about 1 MB. Open it when it has downloaded and the game starts in your
 - 8 vehicles: Ambassador, auto-rickshaw, hatchback, motorbike, jeep, tempo traveller, bus and truck
 - 7 ways to play: taxi, bus service, goods, time trial, yatra, endless and free drive
 - Rain, fog, snow, storms and night, with cows, sheep, yaks and one elephant with right of way
+- A crash never ends the drive: the car goes back on the road and you carry on
+- The picture adjusts itself to the speed of your computer or phone. Settings can fix it at sharp, balanced or fast
 
 ## Controls
 
@@ -23,11 +25,12 @@ One file, about 1 MB. Open it when it has downloaded and the game starts in your
 | Handbrake | Space | |
 | Horn | H | Middle of the wheel |
 | Camera | C | Camera |
-| Back on the road | R | |
+| Back on the road | R | Pause, then Back on the road |
 | Photo mode | F | Pause, then Photo mode |
 | Pause | Esc or P | Pause |
+| Choose a road | Arrows, then Enter. Esc goes back | Tap |
 
-A standard gamepad should also work, but it has not been tested.
+A standard gamepad works too: triggers to go and brake, left stick to steer, A for the handbrake, X for the horn, Y for the camera, B to get back on the road, Start to pause. It has been tested with a simulated gamepad, not yet with a real one.
 
 On a phone the game plays sideways, even with rotation locked. "Turn screen" in the menu changes that.
 
