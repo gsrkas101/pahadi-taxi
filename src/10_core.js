@@ -8,7 +8,7 @@ catch (e) { fail('This browser could not start WebGL, which the game needs.'); t
 document.body.prepend(renderer.domElement);
 const canvas = renderer.domElement;
 /* after sleep or a driver restart the graphics chip can forget everything. Progress is saved, so the page simply starts afresh */
-canvas.addEventListener('webglcontextlost', () => fail('The graphics chip was reset. One moment…')); canvas.addEventListener('webglcontextrestored', () => location.reload());
+canvas.addEventListener('webglcontextlost', () => { fail('The graphics chip was reset. One moment…'); setTimeout(fail, 8000, 'The graphics chip was reset. Open the page again to carry on.'); }); canvas.addEventListener('webglcontextrestored', () => location.reload());
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.debug.checkShaderErrors = location.search.includes('debug'); // asking for the log makes the page wait for every shader
 /* matt surfaces see only a blur of the sky, which is the diffuse light already looked up: half the sky reads for the whole landscape */
