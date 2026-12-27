@@ -75,7 +75,7 @@ function stepTraffic(dt, pl) { const b_ = opt.aid && !auto && state === 'play' ?
     let go = 0, wait = false; for (const h of hazards) { const q = (h.s - v.s)*v.dir; if (q < -v.L || q > 34 || Math.abs(h.d - lane) > 1.9) continue; if (h.type === 'cow') { if (q > 0) { t = Math.min(t, Math.max(0, (q - v.L/2 - 3)*.5)); if (q < 15 && !h.go) h.go = h.d >= 0 ? 1 : -1; } } else if (Math.abs(v.off) < .8 && q > 0 && laneBusy(v, h.s, lane, pl)) { wait = true; t = Math.min(t, Math.max(0, (q - v.L/2 - 3.5)*.5)); } else if (q < 24) { go = v.dir*2.5; t = Math.min(t, 7); } else t = Math.min(t, 9); } // cows get out of the way, rocks are driven round
     v.wt = wait ? v.wt + dt : 0; if (wait) go = v.jam = 0;
     // room is made on the outside for somebody who is over the middle line
-    if (!go && !wait && !(v.pass > 0)) { if (v.dir < 0) { if (gap > -3 && gap < 48 && pl.d > -1.1) go = .9; } else if (gap > -9 && gap < 13 && pl.d > -.7) go = -.45; }
+    if (!go && !wait && !(v.pass > 0)) { if (v.dir < 0) { if (gap > -3 && gap < 48 && pl.d > -1.1) go = Math.abs(pl.v) < 2 ? EDGE - v.Wd/2 - 2 /* somebody stands there: out onto the shoulder and past */ : .9; } else if (gap > -9 && gap < 13 && pl.d > -.7) go = -.45; }
     // stuck behind somebody who is standing: out into the other lane when it is empty, and past
     if (v.dir > 0 && gap > 0 && v.jam > 2 && !TV.some(o => o.on && o.dir < 0 && o.s > v.s-8 && o.s < v.s+80)) v.by = 1; if (v.by && (gap < -v.L/2-C.hl-4 || gap > 50)) v.by = 0; if (v.by && !go) go = 3.1;
     if (v.jam > 2.5 && !go) go = -v.dir*1.3; // squeeze past on the outside

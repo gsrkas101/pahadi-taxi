@@ -23,13 +23,15 @@ One file, about 1.4 MB. Open it when it has downloaded and the game starts in yo
 | --- | --- | --- |
 | Steer | Left and right arrows, or A and D | Turn the wheel, or slide from its middle |
 | Go, brake | Up and down arrows, or W and S | Go, Brake |
-| Handbrake | Space | |
+| Handbrake | Space (the car may slide while it is held) | |
 | Horn | H | Middle of the wheel |
 | Camera | C | Camera |
 | Back on the road | R | Pause, then Back on the road |
 | Photo mode | F | Pause, then Photo mode |
 | Pause | Esc or P | Pause |
 | Choose a road | Arrows, then Enter. Esc goes back | Tap |
+
+Driving help is on from the start. The car follows the road, and left and right move it across: a tap by a third of a metre, a held key by a whole lane in less than a second. It slows down before bends, rocks, cows and traffic, and it cannot be steered into a wall or over an edge. Settings turns it off, which leaves the bare physics.
 
 A standard gamepad works too: triggers to go and brake, left stick to steer, A for the handbrake, X for the horn, Y for the camera, B to get back on the road, Start to pause. It has been tested with a simulated gamepad, not yet with a real one.
 
