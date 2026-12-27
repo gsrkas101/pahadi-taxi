@@ -18,7 +18,9 @@ reseed(61);
   makeBroad('chinar', { H: 13, rx: 4.8, ry: 4.4, cb: 2.8, n: 120, q: 2.8, map: hand, tr: .42, bark: whiteBark, sum: '#5f7a34', aut: '#c05a1c' }); makeBroad('chinar', { H: 11, rx: 4.0, ry: 3.8, cb: 2.4, n: 100, q: 2.6, map: hand, tr: .34, bark: whiteBark, sum: '#68823a', aut: '#d17f22' });
   makeBroad('poplar', { H: 14, rx: 1.0, ry: 5.6, cb: 1.4, n: 76, q: 1.5, map: hand, tr: .16, bark: whiteBark, sum: '#5d7c38', aut: '#d9a928' });
   makeBroad('burans', { H: 6, rx: 2.4, ry: 1.9, cb: 1.7, n: 72, q: 1.8, map: leafTex(320, [[96,28,22],[100,30,26],[92,30,28],[88,30,24],[104,26,20],[98,28,24],[90,32,30],[84,34,30],[100,26,22],[94,28,26],[352,62,44]], 7), tr: .16 });
-  makeBroad('apple', { H: 4.4, rx: 1.8, ry: 1.35, cb: 1.2, n: 64, q: 1.4, map: leafTex(420, [[88,36,28],[80,40,34],[92,34,24],[96,30,24],[86,34,30],[80,36,28],[6,66,40]], 7, 1.3), tr: .13 });
+  makeBroad('apple', { H: 4.4, rx: 1.8, ry: 1.35, cb: 1.2, n: 64, q: 1.4, map: leafTex(520, [[88,30,20],[82,33,25],[92,28,17],[96,26,17],[86,28,21],[90,30,19],[84,30,23],[94,26,18],[88,28,22],[92,30,20],[86,32,24],[90,26,18],[5,58,32]], 5.6, 1.35), tr: .13 });
+  // seen as a flat card from afar, lit from above, leafy trees would turn out too pale
+  for (const t of trees) if (['broad', 'burans', 'apple'].includes(t.k)) t.tint = new THREE.Color(.62, .66, .58);
   makeBroad('euca', { H: 17, rx: 2.1, ry: 4.2, cb: 7.6, n: 58, q: 2.1, map: leafTex(230, [[100,18,40],[92,22,34],[116,14,44]], 4.5, 3), tr: .24, bark: whiteBark });
   // coconut palm
   const frond = cv(256, 128, g => { g.strokeStyle = '#6d6a2c'; g.lineWidth = 5; g.beginPath(); g.moveTo(0, 64); g.lineTo(250, 64); g.stroke(); for (let x = 6; x < 246; x += 3.4) for (const s of [-1, 1]) { const l = 58*Math.sin(Math.min(1, x/50+.25)*1.57)*Math.sqrt(1-Math.pow(x/262, 3)); g.strokeStyle = `hsl(${rr(74, 100)} ${rr(30, 44)}% ${rr(18, 36)}%)`; g.lineWidth = rr(2, 3.6); g.beginPath(); g.moveTo(x, 64); g.lineTo(x+22, 64+s*l); g.stroke(); } });
@@ -35,12 +37,13 @@ for (const g of [grassG, rockG]) KEEP.add(g);
 async function plant(def, blockers, pg = () => 0) {
   const G = REG[def.reg || 0], sh = M.sh, kinds = [], fall = wx === W.autumn || wx === W.evening; let tot = 0; for (const [k, w] of G.trees) { if (wx.snowing && (k === 'apple' || k === 'burans')) continue; const v = trees.filter(t => t.k === k); tot += w; kinds.push({ v, w }); for (const t of v) if (t.sum) { t.leafMat.color.set(fall ? t.aut : t.sum); t.tint = t.leafMat.color.clone(); } }
   const choose_ = (x, z) => { let u = clamp(.5 + .55*n2(x/60+3, z/60) + (rnd()-.5)*.5, 0, .999)*tot; for (const q of kinds) { if (u < q.w) return pick(q.v); u -= q.w; } return kinds[0].v[0]; };
-  reseed(def.seed + 40); const [x0, x1, z0, z1] = road.box, near = new Map(), far = new Map(), ro = [], gr = [], st = 7.2, tl = def.snow + 40, put_ = (m, t, o) => (m.get(t) || m.set(t, []).get(t)).push(o);
+  reseed(def.seed + 40); const [x0, x1, z0, z1] = road.box, near = new Map(), far = new Map(), ro = [], gr = [], st = 6.8, tl = def.snow + 40, put_ = (m, t, o) => (m.get(t) || m.set(t, []).get(t)).push(o);
   const free = (x, z, r) => !blockers.some(b => (b.x-x)**2 + (b.z-z)**2 < (b.r+r)**2);
   let t0 = performance.now(); for (let x = x0+6; x < x1-6; x += st) { if (performance.now() - t0 > 90) { await pg((x-x0)/(x1-x0)); t0 = performance.now(); }
-    for (let z = z0+6; z < z1-6; z += st) { const X = x + rr(-3, 3), Z = z + rr(-3, 3), f = n2(X/95+9, Z/95) + .35*n2(X/30, Z/30) + (def.wood || 0); const u = rnd(); if (f < .02 || u > .74) continue;
-    const y = terrainH(X, Z), d = Math.min(RI.d, 99); if (d < 9+sh || y > tl + rr(-90, 30) || y < 5) continue; const e = 3, sl = Math.hypot(terrainH(X+e, Z)-y, terrainH(X, Z+e)-y)/e; if (sl > 1.25 || !free(X, Z, 3)) continue;
-    const o = { x: X, y: y-.3, z: Z, ry: rnd()*6.28, s: rr(.62, 1.22) * (d < 14 ? .85 : 1) }; put_(d < 20 ? near : far, choose_(X, Z), o); } }
+    for (let z = z0+6; z < z1-6; z += st) { const X = x + rr(-3, 3), Z = z + rr(-3, 3), f = n2(X/95+9, Z/95) + .35*n2(X/30, Z/30) + (def.wood || 0); const u = rnd(); if (f < -.22 || u > .80) continue;
+    // woods fill the hollows and leave the ribs and cliffs bare
+    const y = terrainH(X, Z), d = Math.min(RI.d, 99); if (f - clamp(LD.sum/26, -.6, .7)*.38 < .02) continue; if (d < 9+sh || y > tl + rr(-90, 30) || y < 5) continue; const e = 3, sl = Math.hypot(terrainH(X+e, Z)-y, terrainH(X, Z+e)-y)/e; if (sl > 1.42 || !free(X, Z, 3)) continue;
+    const o = { x: X, y: y-.3, z: Z, ry: rnd()*6.28, s: rr(.62, 1.22) * (d < 14 ? .85 : d > 45 ? 1.3 : 1) }; put_(d < 20 ? near : far, choose_(X, Z), o); } }
   // a loose row of trees right on the valley edge
   const bare = (def.wood || 0) < -.3; for (let s = 20; s < road.len-10; s += rr(9, 26)*(bare ? 6 : 1)) { const p = at(s), sd = p.up > 0 ? -1 : 1; if (road.HP[p.i] || road.br[p.i] || inTun(p.i) || Math.abs(p.up) < .35) continue; const d = sd*(rr(8.5, 12)+sh), X = p.x - Math.sin(p.a)*d, Z = p.z + Math.cos(p.a)*d, y = terrainH(X, Z); if (RI.d < 7.5+sh || y > tl || !free(X, Z, 3)) continue; put_(near, choose_(X, Z), { x: X, y: y-.4, z: Z, ry: rnd()*6.28, s: rr(.5, 1.1) }); }
   const cards = []; for (const m of [near, far]) for (const [t, l] of m) for (const o of l) { o.t = t; o.near = m === near; cards.push(o); } cardField(cards);
