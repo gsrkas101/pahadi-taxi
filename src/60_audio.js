@@ -1,5 +1,5 @@
 /* ================================================================ sound: all synthesised */
-let ac = null, master, mus, eng = {}, nbuf; const opt = { vol: .7, music: .5, help: true, pic: 'auto' };
+let ac = null, master, mus, eng = {}, nbuf; const opt = { vol: .7, music: .5, aid: true, pic: 'auto' };
 function audioOn() { if (ac) { ac.resume(); return; } try { ac = new AudioContext(); } catch (e) { return; }
   master = ac.createGain(); master.gain.value = opt.vol; const cp = ac.createDynamicsCompressor(); master.connect(cp).connect(ac.destination); mus = ac.createGain(); mus.gain.value = opt.music*.5; mus.connect(master);
   nbuf = ac.createBuffer(1, ac.sampleRate*3, ac.sampleRate); const d = nbuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random()*2-1;
