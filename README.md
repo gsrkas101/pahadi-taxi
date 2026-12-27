@@ -4,7 +4,7 @@ A 3D driving game on Indian mountain roads, made with three.js. It runs in the b
 
 [![Download the game](docs/download.svg)](https://github.com/gsrkas101/pahadi-taxi/releases/latest/download/Pahadi-Taxi.html)
 
-One file, about 1 MB. Open it when it has downloaded and the game starts in your browser. Nothing to install, and it works offline.
+One file, about 1.4 MB. Open it when it has downloaded and the game starts in your browser. Nothing to install, and it works offline.
 
 ![The main menu, with an Ambassador taxi in Ladakh](docs/menu.jpg)
 
@@ -13,6 +13,7 @@ One file, about 1 MB. Open it when it has downloaded and the game starts in your
 - 8 vehicles: Ambassador, auto-rickshaw, hatchback, motorbike, jeep, tempo traveller, bus and truck
 - 7 ways to play: taxi, bus service, goods, time trial, yatra, endless and free drive
 - Rain, fog, snow, storms and night, with cows, sheep, yaks and one elephant with right of way
+- Every vehicle has its own weight, gears, tyres and springs: a loaded bus leans, dives and needs room to stop
 - A crash never ends the drive: the car goes back on the road and you carry on
 - The picture adjusts itself to the speed of your computer or phone. Settings can fix it at sharp, balanced or fast
 
@@ -52,12 +53,16 @@ This joins them into `index.html`, which you can open to try the change. It load
 | `10_core.js` | Renderer, sky, weather |
 | `20_car.js` | The Ambassador |
 | `25_regions.js` | Regions and their roads |
+| `29_relief.js` | The carved shape of the mountains (written by `tools/relief.mjs`) |
 | `30_world.js`, `31_flora.js` | Road survey, terrain, trees |
 | `35_props.js`, `36_landmarks.js`, `37_tunnel.js` | Walls, signs, villages, bridges, tunnels |
 | `40_traffic.js`, `41_vehicles.js` | Traffic and the other vehicles |
 | `50_fx.js`, `60_audio.js` | Picture effects and sound |
 | `65_career.js` | Jobs, saved game, badges, endless road |
+| `68_physics.js` | Tyres, engine and gears, springs, crashes, falling |
 | `70_game.js`, `80_ui.js` | Driving, rules, input, menus |
+
+The surfaces of rock, grass, scree and forest are the pictures in `assets/`, painted by `tools/surfaces.py`.
 
 To make the one-file download again, run `npm install` once, then:
 
