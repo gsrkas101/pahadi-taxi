@@ -130,26 +130,30 @@ const roadMat = new THREE.MeshStandardMaterial({ roughness: .92 });
 roadMat.onBeforeCompile = s => { Object.assign(s.uniforms, U);
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 sd;varying vec2 vS;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvS=sd;');
   s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-uniform sampler2D uNoise;uniform float uWet,uSnowRoad,uTime,uDirt;uniform vec3 uDt;varying vec2 vS;float rGloss,rH,rSnow;
-vec3 roadCol(){vec2 q=vS.yx;float d=vS.x,ad=abs(d);vec4 a=texture2D(uNoise,q/8.),b=texture2D(uNoise,q/37.),c=texture2D(uNoise,q/1.3),f=texture2D(uNoise,q/.47);
-  float g=c.b*.5+f.a*.5;vec3 tar=vec3(.088,.088,.090)*(.62+.62*g)*(.78+.5*b.g);
-  float pt=smoothstep(.62,.64,b.r);tar=mix(tar,vec3(.052,.052,.054)*(.7+.6*g),pt*.8);
-  float ck=smoothstep(.022,.0,abs(a.r-.5))*smoothstep(.45,.6,b.g);tar*=1.-.55*ck;
-  float tr=exp(-pow((abs(ad-1.8)-.72)/.3,2.));tar*=1.-.16*tr;
-  float rough=smoothstep(.5-uDirt*.62,.62-uDirt*.5,1.-(b.g*.55+a.r*.45)+uDirt*.12)*step(.01,uDirt);
-  tar=mix(tar,uDt*(.42+.62*g+.25*a.g)*(1.-.22*tr),rough);
-  float worn=smoothstep(.20,.46,a.g+c.b*.3)*(1.-rough);
-  tar=mix(tar,vec3(.62,.60,.54)*(.75+.3*g),smoothstep(.075,.058,ad)*step(fract(vS.y/9.),.45)*worn*.9);
-  tar=mix(tar,vec3(.60,.59,.55)*(.75+.3*g),smoothstep(.07,.052,abs(ad-3.28))*worn*.8);
-  float e=smoothstep(3.48,3.78,ad+(a.g-.5)*.75);vec3 gr=mix(uDt*.95,uDt*1.35,c.b)*(.45+.85*g);
-  vec3 col=mix(tar,gr,e);
+uniform sampler2D uNoise,uSoil;uniform float uWet,uSnowRoad,uTime,uDirt;uniform vec3 uSd;varying vec2 vS;float rGloss,rH,rSnow;
+float hs(float a){return fract(sin(a*91.7)*4375.85);}
+// cracks that were filled with tar: across the road every so often, and wandering along it
+float seams(vec2 q){float r=9.,c=floor(q.x/11.),h=hs(c);if(h>.38){float w=textureLod(uNoise,vec2(q.y*.045+h,c*.37),0.).g+.35*textureLod(uNoise,vec2(q.y*.21+h,c*.11),0.).g-.67;r=abs(q.x-(c+.25+.5*h)*11.-w*2.6)/(.030+.018*h)+step(hs(c+.5)*7.5-3.4,q.y)*9.*step(h,.8);}
+  c=floor(q.x/34.);h=hs(c+.3);if(h>.3){float w=textureLod(uNoise,vec2(q.x*.012,h),0.).g+.25*textureLod(uNoise,vec2(q.x*.07,h),0.).g-.62,e=fract(q.x/34.);r=min(r,abs(q.y-(h-.65)*7.-w*2.2)/.034+9.*(smoothstep(.12,.06,e)+smoothstep(.70+.25*h,.76+.25*h,e)));}return smoothstep(1.35,.65,r);}
+vec3 roadCol(){vec2 q=vS.yx;float d=vS.x,ad=abs(d);vec4 a=texture2D(uNoise,q/8.),b=texture2D(uNoise,q/37.);
+  // the stones in the tar, worn bright on top
+  float g1=texture2D(uSoil,q/.46).g,g2=texture2D(uSoil,q.yx/1.37+.3).g,g=.5+(g1-.5)*.80+(g2-.5)*.45,tr=exp(-pow((abs(ad-1.8)-.72)/.34,2.));
+  vec3 tar=vec3(.158,.156,.152)*(.42+1.16*g)*(.80+.26*b.g+.14*a.g)*(1.-.10*tr);
+  // squares that were dug up and filled again
+  float c=floor(q.x/23.),h=hs(c+.7),pt=0.;if(h>.62){vec2 o=vec2((c+.3+.4*hs(c+.2))*23.,(hs(c+.4)-.5)*4.6),e=abs(q-o)-vec2(.8+2.2*hs(c+.9),.7+.7*hs(c+.1));pt=smoothstep(.03,-.03,max(e.x,e.y)+(a.b-.5)*.03);}tar=mix(tar,tar*.66,pt);
+  float ck=seams(q);tar=mix(tar,vec3(.030,.030,.031)*(.8+.5*g),ck*.86);
+  float rough=smoothstep(.5-uDirt*.62,.62-uDirt*.5,1.-(b.g*.55+a.r*.45)+uDirt*.12)*step(.01,uDirt);vec3 dt=uSd*1.72*(.62+.5*b.g+.2*a.g)*(1.+(g-.5)*1.3);
+  tar=mix(tar,dt*(1.-.18*tr),rough);
+  float worn=smoothstep(.16,.42,a.g*.75+g*.42)*(1.-rough);vec3 wh=vec3(.66,.655,.63)*(.72+.42*g);
+  tar=mix(tar,wh,smoothstep(.072,.056,ad)*step(fract(vS.y/9.),.40)*worn*.92);tar=mix(tar,wh,smoothstep(.066,.052,abs(ad-3.28))*worn*.90);
+  float e=smoothstep(-.05,.05,ad-3.62-(a.g-.5)*.42-(g1-.5)*.16);vec3 col=mix(tar,dt,e);col=mix(col,dt,smoothstep(3.2,3.7,ad+(b.r-.5)*.5)*smoothstep(.50,.74,g+.1)*.5);
   float pud=smoothstep(.52,.66,b.r*.62+a.r*.3+tr*.13)*uWet;
   rSnow=smoothstep(.30,.62,b.g*.5+a.g*.35+ad*.09-tr*.32+uSnowRoad*.5-.18)*step(.01,uSnowRoad);
   col*=1.-.45*uWet*(1.-e*.4);col*=1.-.35*pud;col=mix(col,vec3(.78,.82,.88)*(.8+.2*g),rSnow);
-  rGloss=mix(uWet*.55*(1.-e*.6),1.,pud)*(1.-rSnow);rH=g*.6+a.g*.3-ck*.5+pt*.12;rH*=1.-pud;return col;}
+  rGloss=mix(uWet*.55*(1.-e*.6),1.,pud)*(1.-rSnow)+ck*.25*(1.-e);rH=g*.9-ck*.3+pt*.06;rH*=1.-pud;return col;}
 vec3 bump(vec3 nr,vec3 vp,float h,float k){vec3 px=dFdx(vp),py=dFdy(vp);vec3 r1=cross(py,nr),r2=cross(nr,px);float d=dot(px,r1);vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2);return normalize(abs(d)*nr-k*g);}`)
     .replace('#include <color_fragment>', 'diffuseColor.rgb=roadCol();').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,.07,rGloss);')
-    .replace('#include <normal_fragment_maps>', 'normal=bump(normal,-vViewPosition,rH,.045*smoothstep(26.,4.,length(vViewPosition)));'); };
+    .replace('#include <normal_fragment_maps>', 'normal=bump(normal,-vViewPosition,rH,.022*smoothstep(20.,4.,length(vViewPosition)));'); };
 function ribbon(prof, s0, s1, mat, uvS = 1, attr = 'uv', step = 1) { // prof: [d, dy] pairs; returns mesh following the road
   const i0 = Math.max(0, Math.round(s0/DS)), i1 = Math.min(road.N-1, Math.round(s1/DS)), p = [], uv = [], ix = [], m = prof.length; let n = 0, len = 0; const cum = [0]; for (let j = 1; j < m; j++) cum[j] = len += Math.hypot(prof[j][0]-prof[j-1][0], prof[j][1]-prof[j-1][1]);
   for (let i = i0; i <= i1; i += step) { const a = road.A[i], nx = -Math.sin(a), nz = Math.cos(a); prof.forEach(([d, y], j) => { p.push(road.X[i]+nx*d, road.Y[i]+y, road.Z[i]+nz*d); attr === 'sd' ? uv.push(d, i*DS) : uv.push(i*DS*uvS, cum[j]*uvS); });
