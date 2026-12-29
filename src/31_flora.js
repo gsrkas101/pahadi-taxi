@@ -7,37 +7,84 @@ function bindLeaf(k, d, n) { const A = new Uint8Array(n*n*4), T = new Uint8Array
   for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++, o++) { const q = ((n-1-j)*n*3 + i)*4, a = d[q+n*4]; A[o*4] = d[q]; A[o*4+1] = d[q+1]; A[o*4+2] = d[q+2]; A[o*4+3] = a; T[o*2] = d[q+n*8]; T[o*2+1] = d[q+n*8+1]; if (a > 128) { r += d[q]; g += d[q+1]; b += d[q+2]; w++; } }
   const tex = (D, f, s) => { const t = new THREE.DataTexture(D, n, n, f); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = LEAN ? 1 : 4; if (s) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
   return LEAF[k] = { map: tex(A, THREE.RGBAFormat, true), tilt: tex(T, THREE.RGFormat), mean: new THREE.Color().setRGB(r/w/255, g/w/255, b/w/255, THREE.SRGBColorSpace), n }; }
-/* what every leaf does with light: its own tilt on top of the round of the crown, and the sun shining through it from behind.
-   Leaves and wood of a near tree are one mesh. Wood keeps its texture place four units to the right, which tells the two apart. */
+/* everything that has leaves is drawn by one shader: trees (leaves and wood in one mesh, the wood keeps its texture place four units to the right), the flat
+   cards that stand in for them far away, and the meadow. Light, shadow and haze are the ground's own. A plant is lit by the sun or lies in a mountain's
+   shadow as a whole, so that is worked out once for each, and the haze too */
 const LEAF_GL = { cover: 'vec2 lx=dFdx(vMapUv)*512.,ly=dFdy(vMapUv)*512.;lc.a*=1.+.25*max(0.,.5*log2(max(max(dot(lx,lx),dot(ly,ly)),1e-6)));if(uMono>0.)lc.rgb=vec3(dot(lc.rgb,vec3(.30,.60,.10))*uMono);', // a sprig keeps its cover when it is drawn small
   tilt: 'vec3 a0=dFdx(P),a1=dFdy(P);vec2 s0=dFdx(vMapUv),s1=dFdy(vMapUv);float dt=s0.x*s1.y-s0.y*s1.x>0.?1.:-1.;vec3 T=(a0*s1.y-a1*s0.y)*dt,B=(a1*s0.x-a0*s1.x)*dt;vec2 tl=texture2D(uTilt,vMapUv).rg*2.-1.;normal=normalize(normal+(T*tl.x/max(length(T),1e-9)+B*tl.y/max(length(B),1e-9))*uTk);' };
-const through_ = s => { s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', 'float gThru=0.;\n' + THREE.ShaderChunk.lights_physical_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;', 'vec3 irradiance = dotNL * directLight.color;\nreflectedLight.directDiffuse+=saturate(.18-dot(geometryNormal,directLight.direction))*gThru*directLight.color*BRDF_Lambert(material.diffuseColor*vec3(1.25,1.12,.42));')); };
-function leafMat(k, bark, { mono = 0, cut = .40, tk = .75, thru = .62, rough = .62 } = {}) { const L = LEAF[k], m = new THREE.MeshStandardMaterial({ map: L.map, alphaTest: cut, side: THREE.DoubleSide, roughness: rough, vertexColors: true, envMapIntensity: .8 }), own = { uBark: { value: bark }, uTilt: { value: L.tilt }, uMono: { value: mono }, uTk: { value: tk }, uThru: { value: thru } };
-  m.onBeforeCompile = s => { noFlip(s); snowy(s, '*step(vMapUv.x,2.)*.6'); swapAt(s, 'away>uLod'); through_(s); Object.assign(s.uniforms, own);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n{vec3 q=instanceMatrix[3].xyz;float h=position.y*position.y*.00042,f=uv.x<2.?length(position.xz)*.010:0.;transformed.x+=h*(1.+.9*sin(uTime*.9+q.x*.05+q.z*.03))+f*sin(uTime*2.7+position.y*1.7+q.x);transformed.y+=f*sin(uTime*3.3+position.x*2.1+position.z*1.3+q.z);}\n#endif');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uBark,uTilt;uniform float uMono,uTk,uThru;')
-      .replace('#include <map_fragment>', `if(vMapUv.x>2.)diffuseColor=vec4(texture2D(uBark,vMapUv).rgb,1.);else{vec4 lc=texture2D(map,vMapUv);${LEAF_GL.cover}diffuseColor*=lc;gThru=uThru;}`)
-      .replace('#include <normal_fragment_maps>', `if(vMapUv.x<2.){vec3 P=-vViewPosition;${LEAF_GL.tilt}}`); };
-  const d = m.userData.shade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); d.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'if(vMapUv.x>2.)diffuseColor.a=1.;else diffuseColor*=texture2D(map,vMapUv);'); }; m.userData.own = own; return m; }
+const LEAF_VS = `#include <common>
+#if NUM_DIR_LIGHT_SHADOWS > 0
+#include <packing>
+struct DirectionalLightShadow{float shadowIntensity;float shadowBias;float shadowNormalBias;float shadowRadius;vec2 shadowMapSize;};uniform mat4 directionalShadowMatrix[NUM_DIR_LIGHT_SHADOWS];uniform DirectionalLightShadow directionalLightShadows[NUM_DIR_LIGHT_SHADOWS];uniform sampler2D directionalShadowMap[NUM_DIR_LIGHT_SHADOWS];
+float sunAt(vec3 w){vec4 c=directionalShadowMatrix[0]*vec4(w,1.);vec3 q=c.xyz/c.w;vec2 e=2.2/directionalLightShadows[0].shadowMapSize;float s=0.;if(q.x<.01||q.x>.99||q.y<.01||q.y>.99||q.z>1.)s=5.;else for(int i=0;i<5;i++){vec2 o=i==0?vec2(0.):vec2(i<3?-1.:1.,(i==1||i==3)?-1.:1.);s+=step(q.z,unpackRGBAToDepth(textureLod(directionalShadowMap[0],q.xy+o*e,0.)));}return s*.2;}
+#endif
+uniform sampler2D uSunMap,uCld;uniform vec4 uSunO;uniform vec2 uLitW;uniform float uTime,uLod,uLitS;varying vec2 vMapUv,vLit;varying vec3 vW,vN,vC,vHin,vHex,vViewPosition;varying float vMir;${AIR_GL}
+#ifdef CARD
+attribute vec4 kd;
+#endif
+#ifdef TURF
+attribute vec4 to,tc;
+#endif
+#ifdef TREE
+attribute vec3 color;
+#endif
+void main(){vec3 w,q;vMapUv=uv;vMir=1.;
+#ifdef TURF
+  q=to.xyz;float s=to.w*smoothstep(84.,60.,distance(q,cameraPosition)),c=cos(tc.w),n=sin(tc.w);w=vec3(position.x*c-position.z*n,position.y,position.x*n+position.z*c)*s;w.xz+=position.y*position.y*s*(vec2(.12,.05)*sin(uTime*1.9+q.x*.35+q.z*.22)+vec2(.05,.07)*sin(uTime*4.3+q.x*1.7));w+=q;vC=tc.rgb;vN=vec3(0.,1.,0.);
+#else
+  q=instanceMatrix[3].xyz;float away=distance(q,cameraPosition)*(.94+.12*fract(q.x*.37+q.z*.71));vC=instanceColor;
+#endif
+#ifdef CARD
+  vec3 to=cameraPosition-q,F=normalize(vec3(to.x,0.,to.z)),R=vec3(F.z,0.,-F.x);vN=normalize(F+vec3(0.,clamp(to.y/max(length(to.xz),1.),-.7,.9)*.45,0.));vMapUv=(vec2(mod(kd.z,8.),floor(kd.z/8.))+clamp(uv,.012,.988))/vec2(8.,2.);vMir=sign(kd.x);
+  w=q+(R*position.x*kd.x+cross(vN,R)*position.y*kd.y)*vec3(instanceMatrix[0].x,instanceMatrix[1].y,instanceMatrix[0].x)-vec3(0.,.2,0.);if(kd.w>.5&&away<=uLod)w=q;
+#endif
+#ifdef TREE
+  vec3 p=position;float h=p.y*p.y*.00042,f=uv.x<2.?length(p.xz)*.010:0.;p.x+=h*(1.+.9*sin(uTime*.9+q.x*.05+q.z*.03))+f*sin(uTime*2.7+p.y*1.7+q.x);p.y+=f*sin(uTime*3.3+p.x*2.1+p.z*1.3+q.z);if(away>uLod)p=vec3(0.);w=(instanceMatrix*vec4(p,1.)).xyz;vN=normalize(mat3(instanceMatrix)*normal);vC*=color;
+#endif
+  vW=w;vLit=textureLod(uSunMap,(q.xz-uSunO.xy)*uSunO.z,0.).ba;vLit.x*=mix(1.,smoothstep(.34,.60,textureLod(uCld,(q.xz+uLitW)/6100.,0.).r),uLitS);vHin=through(vec3(0.),w);vHex=through(vec3(1.),w)-vHin;
+#ifdef CARD
+  vLit.x*=.84; // a crown shades itself, which the card cannot
+#endif
+  vec4 mv=viewMatrix*vec4(w,1.);vViewPosition=-mv.xyz;gl_Position=projectionMatrix*mv;
+#if !defined(CARD)&&NUM_DIR_LIGHT_SHADOWS>0
+  float far=length(mv.xyz);if(far<66.)vLit.x*=mix(.34+.66*sunAt(w+uSunD*.35),1.,smoothstep(54.,66.,far));
+#endif
+}`;
+const LEAF_FS = `#include <common>
+#include <packing>
+varying vec3 vViewPosition;
+#include <lights_pars_begin>
+uniform sampler2D uLeaf,uTilt,uBark,uCn;uniform vec3 uTint,uAmb,uSunD,uSunL;uniform float uMono,uTk,uThru,uCut,uSnow,uWet;varying vec2 vMapUv,vLit;varying vec3 vW,vN,vC,vHin,vHex;varying float vMir;
+void main(){vec3 a,normal=normalize(vN);float th=uThru;
+#ifdef CARD
+  vec4 lc=texture2D(uLeaf,vMapUv);vec2 lx=dFdx(vMapUv)*2048.,ly=dFdy(vMapUv)*2048.;lc.a*=1.+.22*max(0.,.5*log2(max(max(dot(lx,lx),dot(ly,ly)),1e-6)));vec3 cn=normal,cr=normalize(cross(vec3(0.,1.,0.),cn)),ct=texture2D(uCn,vMapUv).xyz*2.-1.;if(lc.a<uCut)discard;a=lc.rgb;normal=normalize(cr*ct.x*vMir+cross(cn,cr)*ct.y+cn*ct.z);
+#else
+  if(vMapUv.x>2.){a=texture2D(uBark,vMapUv).rgb;th=0.;}else{vec4 lc=texture2D(uLeaf,vMapUv);vec3 P=vW;${LEAF_GL.cover}${LEAF_GL.tilt}if(lc.a<uCut)discard;a=lc.rgb*uTint;}
+#endif
+  a*=vC;a=mix(a,vec3(.72,.77,.83),smoothstep(uSnow-10.,uSnow+130.,vW.y)*smoothstep(-.2,.7,normal.y)*.62);a*=${(1/2.24).toFixed(4)}*(1.-.25*uWet);
+  float d=length(vViewPosition),k=dot(normal,uSunD),vis=vLit.x;
+  vec3 V=(cameraPosition-vW)/d,H=normalize(V+uSunD),c=a*(uSunL*max(k,0.)*vis+uAmb*(.62+.38*normal.y)*(.25+.75*vLit.y)+uSunL*uSunD.y*.05*vec3(.9,1.,.7));
+  c+=a*vec3(1.25,1.12,.42)*uSunL*clamp(.18-k,0.,1.)*th*vis+uSunL*vis*max(k,0.)*.030*pow(max(dot(normal,H),0.),18.)*step(.01,th); // through the leaf from behind, and its waxy shine
+#if NUM_SPOT_LIGHTS > 0
+  IncidentLight dl;getSpotLightInfo(spotLights[0],-vViewPosition,dl);float kl=dot(normalize((viewMatrix*vec4(normal,0.)).xyz),dl.direction);c+=a*2.2*dl.color*(max(kl,0.)+.35*th)*RECIPROCAL_PI;
+#endif
+  gl_FragColor=vec4(c*vHex+vHin,1.);}`;
+function plantMat(way, own) { const m = new THREE.ShaderMaterial({ lights: true, side: THREE.DoubleSide, defines: { [way]: 1 }, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...U, uLeaf: { value: null }, uTilt: { value: null }, uBark: { value: null }, uCn: { value: null }, uTint: { value: new THREE.Color(1, 1, 1) }, uMono: { value: 0 }, uTk: { value: .75 }, uThru: { value: .62 }, uCut: { value: .4 }, ...own }, vertexShader: LEAF_VS, fragmentShader: LEAF_FS }); m.color = m.uniforms.uTint.value; return m; }
+function leafMat(k, bark, { mono = 0, cut = .40, tk = .75, thru = .62 } = {}) { const L = LEAF[k], own = { uLeaf: { value: L.map }, uBark: { value: bark }, uTilt: { value: L.tilt }, uMono: { value: mono }, uTk: { value: tk }, uThru: { value: thru }, uCut: { value: cut } }, m = plantMat('TREE', own);
+  const d = m.userData.shade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); d.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'if(vMapUv.x>2.)diffuseColor.a=1.;else diffuseColor*=texture2D(map,vMapUv);'); }; m.userData.own = own; m.map = L.map; m.alphaTest = cut; return m; }
 /* each kind of tree is photographed once, its colours into one picture and the way its leaves face into another. Far away a flat card that turns to the eye
    stands in for it, and still has a sunny and a shady side. A tree changes into its card by itself, at its own distance, so no clump is seen to change at once. */
 const cardRT = [1, 0].map(c => new THREE.WebGLRenderTarget(CARD.w*CARD.nx, CARD.h*CARD.ny, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, depthBuffer: false, colorSpace: c ? THREE.SRGBColorSpace : THREE.NoColorSpace })), cardShot = new THREE.WebGLRenderTarget(CARD.w*2, CARD.h*2, { type: THREE.HalfFloatType });
 const photoM = new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexColors: true, uniforms: { map: { value: null }, uTilt: { value: null }, uBark: { value: null }, uMono: { value: 0 }, uTk: { value: 1 }, uPale: { value: 1 }, way: { value: 0 }, cut: { value: .4 } }, vertexShader: 'varying vec2 vMapUv;varying vec3 c,n,P;void main(){vMapUv=uv;c=color;n=normal;P=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader: `varying vec2 vMapUv;varying vec3 c,n,P;uniform sampler2D map,uTilt,uBark;uniform float uMono,uTk,uPale,way,cut;void main(){vec3 normal=normalize(n),q;if(vMapUv.x>2.)q=min(texture2D(uBark,vMapUv).rgb*uPale,1.);else{vec4 lc=texture2D(map,vMapUv);${LEAF_GL.cover}if(lc.a<cut)discard;q=lc.rgb*c;${LEAF_GL.tilt}}gl_FragColor=vec4(way<.5?q:normal*.5+.5,1.);}` });
 const fitM = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: cardShot.texture }, back: { value: new THREE.Color() } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `varying vec2 u;uniform sampler2D t;uniform vec3 back;void main(){vec2 e=vec2(.25/${CARD.w}.,.25/${CARD.h}.);vec4 s=vec4(back*.004,.004);for(int i=0;i<4;i++){vec4 v=texture2D(t,u+e*vec2(i<2?-1.:1.,i==0||i==2?-1.:1.));s+=vec4(v.rgb*v.a,v.a);}gl_FragColor=vec4(s.rgb/s.a,(s.a-.004)*.25);}` });
-function makeCard(t) { const w = t.wood.index ? t.wood.toNonIndexed() : t.wood.clone(), n = w.attributes.position.count, u = w.attributes.uv; for (let i = 0; i < n; i++) u.setX(i, u.getX(i) + 4); w.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n*3).fill(1), 3)); t.all = mergeGeometries([t.leaf.index ? t.leaf.toNonIndexed() : t.leaf, w]); KEEP.add(t.all);
+function makeCard(t) { const w = t.wood.clone(), n = w.attributes.position.count, u = w.attributes.uv; for (let i = 0; i < n; i++) u.setX(i, u.getX(i) + 4); w.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n*3).fill(1), 3)); t.all = mergeGeometries([t.leaf, w]); KEEP.add(t.all);
   const own = t.leafMat.userData.own, s = new THREE.Scene(), c = new THREE.OrthographicCamera(-t.w, t.w, t.H+.3, -.2, -30, 30), o = t.slot = CARD.n++, q = new THREE.Mesh(t.all, photoM), f = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), fitM); q.frustumCulled = f.frustumCulled = false; s.add(q); for (const k of ['uTilt', 'uBark', 'uMono', 'uTk']) photoM.uniforms[k].value = own[k].value; photoM.uniforms.map.value = t.leafMat.map; photoM.uniforms.uPale.value = t.sum ? 1.3 : 1; /* the season's tint of the leaves falls on the card's trunk too */ photoM.uniforms.cut.value = t.leafMat.alphaTest;
   const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(); for (const way of [0, 1]) { photoM.uniforms.way.value = way; renderer.setClearColor(0, 0); renderer.setRenderTarget(cardShot); renderer.clear(); renderer.render(s, c); if (way) fitM.uniforms.back.value.setRGB(.5, .7, .8); else fitM.uniforms.back.value.copy(t.mean || LEAF[t.lk].mean).multiplyScalar(.7);
     const r = cardRT[way]; r.viewport.set(o%CARD.nx*CARD.w, (o/CARD.nx|0)*CARD.h, CARD.w, CARD.h); r.scissor.copy(r.viewport); r.scissorTest = true; renderer.setRenderTarget(r); renderer.render(f, c); } renderer.setRenderTarget(null); renderer.setClearColor(cc, ca); trees.push(t); return t; }
-const cardM = new THREE.MeshStandardMaterial({ map: cardRT[0].texture, alphaTest: .36, side: THREE.DoubleSide, roughness: .8, envMapIntensity: .8 }); // kd: half width, height, place in the picture, 1 if a full tree stands here too. Negative width: mirrored
-cardM.onBeforeCompile = s => { noFlip(s); snowy(s, '*.6'); through_(s); s.uniforms.uCn = { value: cardRT[1].texture };
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 kd;varying float vMir;').replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv=(vec2(mod(kd.z,${CARD.nx}.),floor(kd.z/${CARD.nx}.))+clamp(uv,.012,.988))/vec2(${CARD.nx}.,${CARD.ny}.);vMir=sign(kd.x);`)
-    .replace('#include <beginnormal_vertex>', 'vec3 cTo=cameraPosition-instanceMatrix[3].xyz,cF=normalize(vec3(cTo.x,0.,cTo.z)),cR=vec3(cF.z,0.,-cF.x),cN=normalize(cF+vec3(0.,clamp(cTo.y/max(length(cTo.xz),1.),-.7,.9)*.45,0.));vec3 objectNormal=cN;')
-    .replace('#include <begin_vertex>', 'vec3 transformed=cR*position.x*kd.x+cross(cN,cR)*position.y*kd.y-vec3(0.,.2,0.);'); s.uniforms.uLod = U.uLod; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uLod;').replace('-vec3(0.,.2,0.);', '-vec3(0.,.2,0.);\n{vec3 q=instanceMatrix[3].xyz;float away=distance(q,cameraPosition)*(.94+.12*fract(q.x*.37+q.z*.71));if(kd.w>.5&&away<=uLod)transformed=vec3(0.);}');
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uCn;varying float vMir;').replace('#include <map_fragment>', '#include <map_fragment>\ngThru=.45;{vec2 lx=dFdx(vMapUv)*2048.,ly=dFdy(vMapUv)*2048.;diffuseColor.a*=1.+.22*max(0.,.5*log2(max(max(dot(lx,lx),dot(ly,ly)),1e-6)));}')
-    .replace('#include <normal_fragment_maps>', 'vec3 cn=normalize(vNormal),cr=normalize(cross((viewMatrix*vec4(0.,1.,0.,0.)).xyz,cn)),ct=texture2D(uCn,vMapUv).xyz*2.-1.;normal=normalize(cr*ct.x*vMir+cross(cn,cr)*ct.y+cn*ct.z);'); };
+const cardM = plantMat('CARD', { uLeaf: { value: cardRT[0].texture }, uCn: { value: cardRT[1].texture }, uThru: { value: .45 }, uCut: { value: .36 } }); // kd: half width, height, place in the picture, 1 if a full tree stands here too. Negative width: mirrored
 const cardG = (() => { const g = new THREE.PlaneGeometry(2, 1); g.translate(0, .5, 0); g.boundingSphere = new THREE.Sphere(V(0, 8, 0), 12); KEEP.add(g); return g; })();
-function cardField(list, cell = 400) { const cells = new Map(); for (const o of list) { const k = Math.floor(o.x/cell) + '_' + Math.floor(o.z/cell); (cells.get(k) || cells.set(k, []).get(k)).push(o); }
+function cardField(list, cell = 1500) { const cells = new Map(); for (const o of list) { const k = Math.floor(o.x/cell) + '_' + Math.floor(o.z/cell); (cells.get(k) || cells.set(k, []).get(k)).push(o); }
   for (const l of cells.values()) { const g = new THREE.BufferGeometry(), kd = new Float32Array(l.length*4), im = new THREE.InstancedMesh(g, cardM, l.length); g.setIndex(cardG.index); for (const k in cardG.attributes) g.setAttribute(k, cardG.attributes[k]); g.boundingSphere = cardG.boundingSphere; l.forEach((o, i) => { im.setMatrixAt(i, _m.compose(V(o.x, o.y, o.z), _q.identity(), V(o.s, o.s*(o.sy||1), o.s))); im.setColorAt(i, _c.copy(o.c).multiply(o.t.leafMat.color)); kd.set([o.t.w*(o.ry > 3.14 ? 1 : -1), o.t.H+.5, o.t.slot, o.near ? 1 : 0], i*4); }); g.setAttribute('kd', new THREE.InstancedBufferAttribute(kd, 4)); im.computeBoundingSphere(); im.userData.big = .7; world.add(im); } }
 const _c = new THREE.Color();
 /* gathers the four sided or finer patches of a crown */
@@ -58,16 +105,16 @@ function leafy(k, lk, { rx, ry, cb, n, q, nl = 9, tr = .2, up = .85, out = .5, f
     for (const [i_, j] of [[-1,-1],[1,-1],[1,1],[-1,1]]) { b.P.push(p.x+(x.x*i_+y.x*j)*hw, p.y+(x.y*i_+y.y*j)*hw, p.z+(x.z*i_+y.z*j)*hw); const nn = N.clone().addScaledVector(x, i_*.28).addScaledVector(y, j*.22).normalize(), t = sh*(1+.14*j); b.N.push(nn.x, nn.y, nn.z); b.T.push((i_*f0+1)/2, (j+1)/2); b.C.push(t, t, t); } b.I.push(m, m+1, m+2, m, m+2, m+3); }
   if (sum) mat.color.set(sum); return makeCard({ k, lk, H: cy+ry+q*.35, w: rx+q*.55, wood: mergeGeometries(W_), leaf: b.geo(), leafMat: mat, sum, aut }); }
 const grove = (async () => { await Promise.all(['needle', 'oval', 'hand', 'lance', 'apple', 'euca', 'tuft', 'frond'].map(sprigPic)); reseed(61);
-  const fir = leafMat('needle', barkT, { cut: .36, tk: .55, thru: .25, rough: .8 }); deodar(15, 3.3, fir); deodar(18.5, 3.5, fir); deodar(12, 2.7, fir);
+  const fir = leafMat('needle', barkT, { cut: .36, tk: .55, thru: .25 }); deodar(15, 3.3, fir); deodar(18.5, 3.5, fir); deodar(12, 2.7, fir);
   const oak = leafMat('oval', greyBark); leafy('broad', 'oval', { rx: 3.9, ry: 3.5, cb: 1.5, n: 190, q: 1.6, nl: 12 }, oak); leafy('broad', 'oval', { rx: 3.0, ry: 4.4, cb: 1.7, n: 200, q: 1.5, nl: 14 }, oak);
-  leafy('chinar', 'hand', { rx: 5.6, ry: 5.2, cb: 2.2, n: 250, q: 2.1, nl: 16, tr: .46, sum: '#8d9a58', aut: '#c8703a' }, leafMat('hand', whiteBark)); leafy('chinar', 'hand', { rx: 4.4, ry: 4.6, cb: 1.9, n: 210, q: 2.0, nl: 14, tr: .36, sum: '#99a560', aut: '#d8954a' }, leafMat('hand', whiteBark));
+  leafy('chinar', 'hand', { rx: 5.6, ry: 5.2, cb: 2.2, n: 270, q: 2.1, nl: 15, lw: .86, tr: .46, sum: '#8d9a58', aut: '#c8703a' }, leafMat('hand', whiteBark)); leafy('chinar', 'hand', { rx: 4.4, ry: 4.6, cb: 1.9, n: 210, q: 2.0, nl: 14, tr: .36, sum: '#99a560', aut: '#d8954a' }, leafMat('hand', whiteBark));
   leafy('poplar', 'oval', { rx: 1.05, ry: 7.4, cb: 1.2, n: 250, q: 1.2, nl: 25, tr: .17, up: 1.6, out: .42, vs: 1.7, hd: 1.55, lw: .42, sum: '#8c9e52', aut: '#f2bd3c' }, leafMat('oval', whiteBark, { mono: 3.4 }));
-  leafy('burans', 'lance', { rx: 2.8, ry: 2.4, cb: 1.0, n: 150, q: 1.45, nl: 11, tr: .17 }, leafMat('lance', greyBark, { rough: .5, thru: .35 })); leafy('apple', 'apple', { rx: 2.2, ry: 1.7, cb: .8, n: 135, q: 1.15, nl: 11, tr: .14 }, leafMat('apple', greyBark));
-  leafy('euca', 'euca', { rx: 2.9, ry: 5.0, cb: 7.4, n: 96, q: 1.8, nl: 13, tr: .25, fill: .3, hd: .72 }, leafMat('euca', whiteBark)); palms(); grassM.map = turfM.map = LEAF.tuft.map; grassM.needsUpdate = turfM.needsUpdate = true; })();
+  leafy('burans', 'lance', { rx: 2.8, ry: 2.4, cb: 1.0, n: 150, q: 1.45, nl: 11, tr: .17 }, leafMat('lance', greyBark, { thru: .35 })); leafy('apple', 'apple', { rx: 2.2, ry: 1.7, cb: .8, n: 135, q: 1.15, nl: 11, tr: .14 }, leafMat('apple', greyBark));
+  leafy('euca', 'euca', { rx: 2.9, ry: 5.0, cb: 7.4, n: 96, q: 1.8, nl: 13, tr: .25, fill: .3, hd: .72 }, leafMat('euca', whiteBark)); palms(); turfM.uniforms.uLeaf.value = LEAF.tuft.map; turfM.uniforms.uTilt.value = LEAF.tuft.tilt; })();
 grove.catch(e => console.warn('trees', e));
 function palms() { reseed(77);
   // coconut palm
-  const mat = leafMat('frond', whiteBark, { tk: .5, cut: .34, rough: .5 });
+  const mat = leafMat('frond', whiteBark, { tk: .5, cut: .34 });
   for (const [H, ln] of [[9, 1.5], [11.5, -2]]) { const cu = new THREE.CatmullRomCurve3([V(0, -.3, 0), V(ln*.12, H*.35, 0), V(ln*.45, H*.7, 0), V(ln, H, 0)]), wood = new THREE.TubeGeometry(cu, 10, .17, 6), P = [], N = [], T = [], C = [], I = [];
     for (let i = 0; i < 17; i++) { const a = i*2.4, up = rr(-.1, .85), L = rr(3.0, 3.9), ca = Math.cos(a), sa = Math.sin(a); for (let j = 0; j <= 4; j++) { const u = j/4, r = L*u*(1-.10*u), y = H + up*L*u*.75 - 2.3*u*u*(1.15-up*.3), b = P.length/3; for (const s of [-1, 0, 1]) { P.push(ln+ca*r-sa*s*.95, y-(s ? .30 : 0), sa*r+ca*s*.95); const e = V(ca*.35-sa*s*.5, .85, sa*.35+ca*s*.5).normalize(); N.push(e.x, e.y, e.z); T.push(u, (s+1)/2); const c = .72+.45*u; C.push(c, c, c); } if (j) for (const e of [0, 1]) I.push(b-3+e, b-2+e, b+e, b+e, b-2+e, b+1+e); } }
     const leaf = new THREE.BufferGeometry(); leaf.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); leaf.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); leaf.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); leaf.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); leaf.setIndex(I);
@@ -80,9 +127,7 @@ for (const g of [grassG, rockG, pebbleG]) KEEP.add(g);
 
 /* a meadow that travels with the taxi: tufts are sown ahead of it, a few in every picture, and taken up behind it */
 const TURF = { per: LEAN ? 34 : 110, back: 24, fore: 86, lo: 0, on: false, free: null, bare: false }; TURF.n = TURF.per*(TURF.back + TURF.fore);
-const turfM = new THREE.MeshStandardMaterial({ alphaTest: .34, side: THREE.DoubleSide, roughness: 1, vertexColors: true, envMapIntensity: .7, map: grassT }); turfM.onBeforeCompile = s => { noFlip(s); snowy(s); through_(s);
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 to,tc;uniform float uTime;').replace('#include <color_vertex>', 'vColor=tc.rgb;').replace('#include <begin_vertex>', 'float gs=to.w*smoothstep(84.,60.,distance(to.xyz,cameraPosition)),gc=cos(tc.w),gn=sin(tc.w);vec3 transformed=vec3(position.x*gc-position.z*gn,position.y,position.x*gn+position.z*gc)*gs;transformed.xz+=position.y*position.y*gs*(vec2(.12,.05)*sin(uTime*1.9+to.x*.35+to.z*.22)+vec2(.05,.07)*sin(uTime*4.3+to.x*1.7));transformed+=to.xyz;');
-  s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '{vec4 lc=texture2D(map,vMapUv);vec2 lx=dFdx(vMapUv)*512.,ly=dFdy(vMapUv)*512.;lc.a*=1.+.30*max(0.,.5*log2(max(max(dot(lx,lx),dot(ly,ly)),1e-6)));lc.rgb*=2.1;diffuseColor*=lc;gThru=.5;}'); };
+const turfM = plantMat('TURF', { uThru: { value: .5 }, uCut: { value: .34 }, uTk: { value: .6 }, uTint: { value: new THREE.Color(2.1, 2.1, 2.1) } });
 const turf = (() => { const g = new THREE.InstancedBufferGeometry(); g.setIndex(grassG.index); for (const k in grassG.attributes) g.setAttribute(k, grassG.attributes[k]); g.setAttribute('to', new THREE.InstancedBufferAttribute(new Float32Array(TURF.n*4), 4).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('tc', new THREE.InstancedBufferAttribute(new Float32Array(TURF.n*4), 4).setUsage(THREE.DynamicDrawUsage)); g.instanceCount = TURF.n; KEEP.add(g); const o = new THREE.Mesh(g, turfM); o.frustumCulled = false; o.receiveShadow = true; o.visible = false; scene.add(o); return o; })();
 const _tq = {}, h01 = (k, a) => { let h = Math.imul(k ^ (a*0x9E3779B1), 0x85EBCA6B); h = Math.imul(h ^ (h >>> 13), 0xC2B2AE35); return ((h ^ (h >>> 16)) >>> 0)/4294967296; };
 /* how much of the ground is grass, told by its colour: rock is grey, soil brown, grass has little blue */
