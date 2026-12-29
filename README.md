@@ -34,7 +34,7 @@ One file, about 4 MB. Open it when it has downloaded and the game starts in your
 | Pause | Esc or P | Pause |
 | Choose a road | Arrows, then Enter. Esc goes back | Tap |
 
-You do all the driving: nothing steers or brakes for you. The wheel turns further the longer an arrow is held and eases back when it is let go, so a tap is a small correction. The car holds the road better than a real one and forgives a scrape along the wall, but bends, trucks and cows are yours to deal with. The handbrake lets it slide. For a relaxed ride there is driving help in the settings, off from the start, which steers round the bends and brakes by itself.
+You do all the driving: nothing steers or brakes for you. A tap on an arrow is a small correction. Hold it and the car swerves at once, press the other arrow and it swings back, so you can get round what suddenly stands in front. The car holds the road better than a real one and forgives a scrape along the wall, but bends, trucks and cows are yours to deal with. The handbrake lets it slide. For a relaxed ride there is driving help in the settings, off from the start, which steers round the bends and brakes by itself.
 
 A standard gamepad works too: triggers to go and brake, left stick to steer, A for the handbrake, X for the horn, Y for the camera, B to get back on the road, Start to pause. It has been tested with a simulated gamepad, not yet with a real one.
 
