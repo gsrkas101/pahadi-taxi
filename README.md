@@ -2,6 +2,8 @@
 
 A 3D driving game on Indian mountain roads, made with three.js. It runs in the browser on a computer or a phone.
 
+**[Play it now in your browser](https://gsrkas101.github.io/pahadi-taxi/)**, on a phone or a computer. Or download it:
+
 [![Download the game](docs/download.svg)](https://github.com/gsrkas101/pahadi-taxi/releases/latest/download/Pahadi-Taxi.html)
 
 One file, about 4 MB. Open it when it has downloaded and the game starts in your browser. Nothing to install, and it works offline.
