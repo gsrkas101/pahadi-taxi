@@ -28,11 +28,14 @@ function gearbox(dt, t, vf, load) { const V = C.V, sp = Math.max(0, vf); let g =
   // the needle: tied to the wheels, except while the clutch slips or a wheel spins
   const idle = C.rev[0]/C.rev[1], to = vf < -.3 ? idle + Math.min(.5, -vf*.09) : Math.max(sp/V[g-1], idle, (g < 2 ? .40 : .2)*t, pl.spin*.95*t); pl.rpm += (Math.min(1.04, to) - pl.rpm)*Math.min(1, dt*(pl.sh ? 9 : 14)); }
 
-/* ---- driving help. The road is followed for you and the arrows move the car across it, so a tap does the same in a bend as on the straight.
+/* ---- driving help, only for those who switch it on in the settings. The road is followed for you and the arrows move the car across it, so a tap does the same in a bend as on the straight.
    It cannot be steered into a wall or over an edge, and it brakes when it is too fast for the bend ahead or for something standing there. The handbrake switches it off.
    top: the speed that is still safe here. kR, kL: how sharply the road turns to the right and to the left in the next second. xR, xL: how far over the car can go before it touches somebody */
 const aid = { top: 99, kR: 0, kL: 0, xR: 9, xL: -9, idle: 0, key: 0, press: 0, home: false, wait: 0, hoot: 0, still: 0 }, _k = {};
-const helped = u => opt.aid && !auto && !u.h && (state === 'play' || state === 'over');
+const helped = u => opt.pilot && !auto && !u.h && (state === 'play' || state === 'over');
+/* without it nobody but the player steers or brakes. The car only answers more eagerly than a real one: the nose follows the wheel at once and stops turning when it is let go,
+   the tyres hold better in a bend, no wheel locks or spins, and a flat brush against a wall is a scrape, not a crash. The handbrake gives the bare physics, for sliding */
+const byHand = u => !opt.pilot && !auto && !u.h && state === 'play';
 const roomD = () => EDGE - .3 - C.hw; // as far from the middle as the car can go
 function watchRoad(dt, u) { aid.top = 99; aid.kR = aid.kL = 0; aid.xR = 9; aid.xL = -9; aid.home = false; if (!helped(u)) return; const R = road, v = Math.max(0, pl.v), mu = gripNow(), ab = Math.min(5.4, mu*7)*Math.min(1, C.brk/7.4), al = Math.min(mode === 'trial' ? 9.4 : 6.8, mu*GR)*clamp(1.25 - C.cg*.36, .72, 1), /* no faster than the passenger likes or the tyres hold, and a tall one takes more care */ d0 = clamp(pl.d, -2.6, 2.6), see = v*v/(2*ab) + 14, W = roomD(); let top = 99; const cap = (x, why) => { if (x < top) { top = x; aid.why = why; } }; aid.why = '';
   // even the shortest tap moves the car
@@ -58,7 +61,7 @@ function watchRoad(dt, u) { aid.top = 99; aid.kR = aid.kL = 0; aid.xR = 9; aid.x
 
 /* ---- one small step of the road journey */
 function drive(dt, u) {
-  const hp = helped(u) && pl.v > -.4 && !(u.b > 0 && pl.v < .5) ? 1 : 0, G = 1 + .2*hp; // G: with help the tyres hold sideways a little better than real ones
+  const hp = helped(u) && pl.v > -.4 && !(u.b > 0 && pl.v < .5) ? 1 : 0, me = byHand(u) ? 1 : 0, easy = hp || me, G = 1 + .2*hp + .3*me; // G: the tyres hold sideways a little better than real ones
   const R = road, lo = looseness(), wet = wx.wet && !wx.road ? wx.wet : 0; let mu = gripNow(); let c = Math.cos(pl.a), s = Math.sin(pl.a), vf = pl.vx*c + pl.vz*s, vl = -pl.vx*s + pl.vz*c, yr = pl.yaw; const sp = Math.abs(vf), L = C.lf + C.lr; mu *= 1 - .14*wet*clamp((sp-17)/10, 0, 1); // standing water carries a fast tyre
   // hands and feet: quick, but not instant
   const rate = Math.abs(u.s) > Math.abs(pl.st) && u.s*pl.st >= 0 ? 14 : 18; pl.st += clamp(u.s - pl.st, -rate*dt, rate*dt); pl.thr += clamp((u.t||0) - pl.thr, -12*dt, 8*dt); const wantB = u.b > 0 && vf > .4 ? u.b : 0; pl.brk += clamp(wantB - pl.brk, -14*dt, 9*dt);
@@ -78,19 +81,19 @@ function drive(dt, u) {
   const tail = sp > 4 ? Math.atan2(vl - C.lr*yr, sp) : 0; let dl = clamp(pl.st*most*(1 - .25*clamp((sp-9)/13, 0, 1)) + yh*L/Math.max(sp, 4) + Math.sign(tail)*Math.max(0, Math.abs(tail) - .10)*(u.h ? .5 : .95), -lock, lock); if (hw) dl = lerp(dl, dh, hw); pl.dl = dl;
 
   // the weight on each axle: braking loads the front wheels, pulling away loads the rear ones
-  pl.wt += ((pl.acc||0)*C.cg/(GR*L) - pl.wt)*Math.min(1, dt*14); const Nf = clamp(C.lr/L - pl.wt, .14, .86), Nr = 1 - Nf, cf = mu*GR*Nf, cr = mu*GR*Nr; // with help no wheel locks or spins
+  pl.wt += ((pl.acc||0)*C.cg/(GR*L) - pl.wt)*Math.min(1, dt*14); const Nf = clamp(C.lr/L - pl.wt, .14, .86), Nr = 1 - Nf, cf = mu*GR*Nf, cr = mu*GR*Nr; // no wheel locks or spins, except by the handbrake
   // pulling and braking, wheel by wheel, up to what the road holds
   const slope = p.g/Math.hypot(1, p.g)*GR*Math.cos(wrap(pl.a - p.a)), off = Math.abs(pl.d) > HW+.3, roll = .13 + lo*.16 + (off ? 1.1 : 0), air_ = C.drag*sp*vf; gearbox(dt, pl.thr, vf, slope + roll + Math.abs(air_));
   let F = 0, B = 0, E = 0; if (vf >= -.3) { if (!pl.sh) F = pull(pl.gr, sp)*pl.thr; } else if (!(u.b > 0)) F = 6.5; /* thrown back or rolling back: the driver stands on the brake */ if (vf > .8) E = Math.min(1.9, 15.5*(pl.rpm + .1)/C.V[pl.gr-1])*(1 - pl.thr); // the engine holds back when the foot is off
   B = (C.brk + up.brakes*.95)*1.03*pl.brk; const back = u.b > 0 && vf <= .4 && vf > -6 ? 3.2*u.b : 0, keep = .5 + up.brakes*.1, share = [.62, .38], d = C.dw === 1 ? [1, 0] : C.dw === 2 ? [Nf, Nr] : [0, 1]; let ax = 0; const hold = [1, 1], spun = [0, 0], lk = [0, 0];
-  for (const i of [0, 1]) { const cap = i ? cr : cf, bite = cap*(1 + .4*lo); /* treads dig into snow and gravel */ let f = (F - back - E)*d[i], q = 1; if (hp && f > bite*.9) f = Math.max(bite*.9, Math.min(f, (slope + roll + .9)*d[i])); else if (f > bite*.96) { spun[i] = clamp(f/bite - .9, 0, 1); f = Math.max(bite*.94, Math.min(f, (slope + roll + .9)*d[i])); /* never so slippery that a climb cannot be finished */ q = .66; } let b = B*share[i]; if (u.h && i) b = Math.max(b, cap*1.2); if (hp && !(u.h && i)) b = Math.min(b, cap*.92); if (b > cap*.97) { lk[i] = clamp(b/cap - .85, .3, 1); b = cap*(.86 + up.brakes*.035); q = Math.min(q, u.h && i ? .30 : keep); } b = Math.min(b, sp/dt*.5); f -= Math.sign(vf)*b; ax += f; hold[i] = Math.max(q < 1 ? q : hp*.88, Math.sqrt(Math.max(0, 1 - (f/bite)**2))); }
+  for (const i of [0, 1]) { const cap = i ? cr : cf, bite = cap*(1 + .4*lo); /* treads dig into snow and gravel */ let f = (F - back - E)*d[i], q = 1; if (easy && f > bite*.9) f = Math.max(bite*.9, Math.min(f, (slope + roll + .9)*d[i])); else if (f > bite*.96) { spun[i] = clamp(f/bite - .9, 0, 1); f = Math.max(bite*.94, Math.min(f, (slope + roll + .9)*d[i])); /* never so slippery that a climb cannot be finished */ q = .66; } let b = B*share[i]; if (u.h && i) b = Math.max(b, cap*1.2); if (easy && !(u.h && i)) b = Math.min(b, cap*.92); if (b > cap*.97) { lk[i] = clamp(b/cap - .85, .3, 1); b = cap*(.86 + up.brakes*.035); q = Math.min(q, u.h && i ? .30 : keep); } b = Math.min(b, sp/dt*.5); f -= Math.sign(vf)*b; ax += f; hold[i] = Math.max(q < 1 ? q : easy*.88, Math.sqrt(Math.max(0, 1 - (f/bite)**2))); }
   pl.spin += (Math.max(...spun) - pl.spin)*Math.min(1, dt*12); pl.lkF = sp > 1 ? lk[0] : 0; pl.lkR = sp > 1 ? lk[1] : 0;
   // sideways: each axle pushes against its own slip, with the grip that is left over
   const vd = Math.max(sp, 5), qf = ((vl + C.lf*yr)*Math.cos(dl) - vf*Math.sin(dl))/vd, qr = (vl - C.lr*yr)/vd, Yf = -cf*1.17*G*hold[0]*tyre(qf, lo), Yr = -cr*1.23*G*hold[1]*tyre(qr, lo), k2 = C.lf*C.lr*.60;
   const ay = Yf*Math.cos(dl) + Yr; ax -= Yf*Math.sin(dl)*.8 + air_ + Math.sign(vf)*Math.min(sp*3, roll); yr += (C.lf*Yf*Math.cos(dl) - C.lr*Yr)/k2*dt*(1 - hw*.7); const top = side*GR/Math.max(sp, 4); if (!u.h && !hw && Math.abs(yr) > top) yr += (Math.sign(yr)*top - yr)*Math.min(1, dt*16); /* the nose does not turn faster than the tyres can bend the path */ if (Math.abs(tail) > .5 && yr*tail < 0) yr *= 1 - Math.min(1, dt*(Math.abs(tail) - .5)*12); // nobody lets it go right round
   if (hw) yr += (ask - yr)*Math.min(1, dt*16)*hw; if (aid.still > .4) yr = -Math.sign(rs)*1.5;
   // at walking pace a car simply goes where its front wheels point
-  const near = 13*(1 - clamp((sp-5)/12, 0, 1))*(1-hw); if (near && !u.h && sp > .3) { const g = side*GR/Math.max(sp, 3), w = clamp(vf*Math.tan(dl)/L, -g, g); yr += (w - yr)*Math.min(1, dt*near); }
+  const near = 13*(1 - clamp((sp-5)/12, 0, 1))*(1-hw), turnIn = Math.max(near, me*13); if (turnIn && !u.h && sp > .3) { const g = me ? Math.min(side*GR, 9*clamp(1.3 - C.hl*.13, .66, 1))*Math.abs(pl.st)/Math.max(sp, 3) /* enough for any hairpin at 40, and not so much that a held arrow throws the car across the road */ : side*GR/Math.max(sp, 3), w = clamp(vf*Math.tan(dl)/L, -g, g); yr += (w - yr)*Math.min(1, dt*turnIn); }
   pl.acc = ax; pl.lat = ay; let acc = ax - slope; if (u.t <= 0 && u.b <= 0 && sp < .6) { acc = 0; vf *= .8; } // the foot rests on the brake at a stop
 
   // beside a wall the nose can be turned along it or away from it, never into it
@@ -109,7 +112,7 @@ function drive(dt, u) {
 /* where are we on the road, and is there a wall there? The corner that touches is stopped, and that turns the whole vehicle */
 function walls(dt, hit) { const R = road, q = locate(pl.x, pl.z, pl.i); pl.i = q.i; pl.s = clamp(q.s, 0, R.len); pl.d = q.d; const rel = wrap(pl.a - q.a), cs = Math.cos(rel), sn = Math.sin(rel), ext = C.hw*Math.abs(cs) + (C.hl-.05)*Math.abs(sn), w = R.wall[q.i], rx = -Math.sin(q.a), rz = Math.cos(q.a);
   for (const sd of [-1, 1]) if (w & (sd < 0 ? 1 : 2)) { const o = q.d*sd + ext - (EDGE - .18); if (o <= 0 || q.d*sd >= EDGE+1.5+(C.hl > 3 ? 1 : 0)) continue; const nx = rx*sd, nz = rz*sd; pl.x -= nx*o; pl.z -= nz*o; pl.d -= sd*o;
-    const end = Math.abs(sn) < .03 ? 0 : Math.sign(sn*sd)*(C.hl-.05), rgt = C.hw*Math.sign(cs*sd), px = Math.cos(pl.a)*end - Math.sin(pl.a)*rgt, pz = Math.sin(pl.a)*end + Math.cos(pl.a)*rgt, arm = px*nz - pz*nx, K = turnK(C), tx = Math.cos(q.a), tz = Math.sin(q.a), vt = pl.vx*tx + pl.vz*tz, vn = pl.vx*nx + pl.vz*nz, vp = vn + pl.yaw*arm, knock = vn > 1.5 && hit > .45; pl.rub = clock;
+    const end = Math.abs(sn) < .03 ? 0 : Math.sign(sn*sd)*(C.hl-.05), rgt = C.hw*Math.sign(cs*sd), px = Math.cos(pl.a)*end - Math.sin(pl.a)*rgt, pz = Math.sin(pl.a)*end + Math.cos(pl.a)*rgt, arm = px*nz - pz*nx, K = turnK(C), tx = Math.cos(q.a), tz = Math.sin(q.a), vt = pl.vx*tx + pl.vz*tz, vn = pl.vx*nx + pl.vz*nz, vp = vn + pl.yaw*arm, knock = vn > (auto || opt.pilot ? 1.5 : 2.4) && hit > .45; pl.rub = clock;
     if (vp > 0) { let J = vp*(knock ? 1.12 : 1)/(1 + arm*arm/K); pl.yaw -= clamp(arm*J/K, -2.6, 2.6); if (vn - J > 0) J += (vn - J)*(knock ? .55 : Math.min(1, dt*30)); const l = Math.sign(vt)*Math.min(Math.abs(vt), knock ? vn*.32 : J*.2 + (1.2 + Math.abs(vt)*.06)*dt); pl.vx -= nx*J + tx*l; pl.vz -= nz*J + tz*l;
       if (knock) impact(vn, -nx, -nz); else if (Math.abs(vt) > 4) { jolt(2.5*dt, 'wall'); if (Math.random() < dt*22) puff(pl.x + nx*.9, pl.y+.5, pl.z + nz*.9, pl.vx*.4, 1.5, pl.vz*.4, .35, .03, -1, [2.4, 1.3, .4], 1, 9); } }
     if (sn*sd > 0 && pl.yaw*sd*cs > 0) pl.yaw = 0; } }
