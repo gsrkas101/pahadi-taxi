@@ -42,7 +42,7 @@ async function plant(def, blockers, pg = () => 0) {
   let t0 = performance.now(); for (let x = x0+6; x < x1-6; x += st) { if (performance.now() - t0 > 90) { await pg((x-x0)/(x1-x0)); t0 = performance.now(); }
     for (let z = z0+6; z < z1-6; z += st) { const X = x + rr(-3, 3), Z = z + rr(-3, 3), f = n2(X/95+9, Z/95) + .35*n2(X/30, Z/30) + (def.wood || 0); const u = rnd(); if (f < -.22 || u > .80) continue;
     // woods fill the hollows and leave the ribs and cliffs bare
-    const y = terrainH(X, Z), d = Math.min(RI.d, 99); if (f - clamp(LD.sum/26, -.6, .7)*.38 < .02) continue; if (d < 9+sh || y > tl + rr(-90, 30) || y < 5) continue; const e = 3, sl = Math.hypot(terrainH(X+e, Z)-y, terrainH(X, Z+e)-y)/e; if (sl > 1.42 || !free(X, Z, 3)) continue;
+    const y = terrainH(X, Z), d = Math.min(RI.d, 99); if (f*.6 + woodAt(X, Z)*1.1 - .28 < .02) continue; if (d < 9+sh || y > tl + rr(-90, 30) || y < 5) continue; const e = 3, sl = Math.hypot(terrainH(X+e, Z)-y, terrainH(X, Z+e)-y)/e; if (sl > 1.42 || !free(X, Z, 3)) continue;
     const o = { x: X, y: y-.3, z: Z, ry: rnd()*6.28, s: rr(.62, 1.22) * (d < 14 ? .85 : d > 45 ? 1.3 : 1) }; put_(d < 20 ? near : far, choose_(X, Z), o); } }
   // a loose row of trees right on the valley edge
   const bare = (def.wood || 0) < -.3; for (let s = 20; s < road.len-10; s += rr(9, 26)*(bare ? 6 : 1)) { const p = at(s), sd = p.up > 0 ? -1 : 1; if (road.HP[p.i] || road.br[p.i] || inTun(p.i) || Math.abs(p.up) < .35) continue; const d = sd*(rr(8.5, 12)+sh), X = p.x - Math.sin(p.a)*d, Z = p.z + Math.cos(p.a)*d, y = terrainH(X, Z); if (RI.d < 7.5+sh || y > tl || !free(X, Z, 3)) continue; put_(near, choose_(X, Z), { x: X, y: y-.4, z: Z, ry: rnd()*6.28, s: rr(.5, 1.1) }); }
