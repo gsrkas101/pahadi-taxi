@@ -104,7 +104,10 @@ def make(kind, N=512, L=14336., log=0):
         if log and k % log == 0: print(k, 'top', int(zz.max()), f'{time.time()-t0:.1f}s', flush=True)
     h = zz.reshape(nx, ny); y = np.ones((nx, 1))*(np.arange(ny)*dx)[None]; edge = ss(0, 700, x)*ss(0, 700, L-x); wx = edge*(60*tile(nx, ny, 6, 6, 71, 2)+26*tile(nx, ny, 22, 22, 72, 2)); wy = edge*(60*tile(nx, ny, 6, 6, 73, 2)+26*tile(nx, ny, 22, 22, 74, 2)); P = np.pad(h, ((0, 0), (8, 8)), mode='wrap'); h = mc(P, [(x+wx)/dx, (y+wy)/dx+8], order=3, mode='nearest')
     return np.maximum(h, 0), area.reshape(nx, ny), dx
+def pack(z):
+    """whole metres, each as the difference from what its neighbours foretell, low bytes before high ones: assets/<kind>.z"""
+    import zlib; q = np.round(z).astype(np.int32); p = np.pad(q, ((1, 0), (1, 0))); d = p[1:, 1:]-p[:-1, 1:]-p[1:, :-1]+p[:-1, :-1]; c = ((d << 1) ^ (d >> 31)).astype('<u2').ravel(); return zlib.compress((c & 255).astype('u1').tobytes()+(c >> 8).astype('u1').tobytes(), 9)
 if __name__ == '__main__':
     import cv2
-    kind, out = sys.argv[1:3]; z, A, dx = make(kind); z.astype('<f4').tofile(out+'.f32'); g = np.gradient(z, dx); s = np.hypot(*g); r = z.max(1); print(kind, 'height', int(z.max()), 'slope', np.degrees(np.arctan(s)).mean().round(1), 'crest per km', [int(r[int(k*1000/dx)]) for k in range(1, 14)])
+    kind, out = sys.argv[1:3]; z, A, dx = make(kind); open(out+'.z', 'wb').write(pack(z)); g = np.gradient(z, dx); s = np.hypot(*g); r = z.max(1); print(kind, 'height', int(z.max()), 'slope', np.degrees(np.arctan(s)).mean().round(1), 'crest per km', [int(r[int(k*1000/dx)]) for k in range(1, 14)])
     l = np.array([-.5, -.6, .62]); l /= np.linalg.norm(l); nn = np.dstack([-g[0], -g[1], np.ones_like(z)]); nn /= np.linalg.norm(nn, axis=2, keepdims=True); sh = np.clip((nn*l).sum(2), 0, 1); cv2.imwrite(out+'.png', (np.clip(.12+.95*sh, 0, 1)*255).astype('u1'))

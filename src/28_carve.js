@@ -7,7 +7,10 @@ const LAND = { a: null, b: null, wood: null, r: 0 }; // a: 8 km round the road, 
 const ranges = {}, rangeOf = k => ranges[k] ||= (async () => { const s = atob(RANGES[k]), b = Uint8Array.from(s, c => c.charCodeAt(0)), d = new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), n = 512*512, z = new Float32Array(n);
   for (let o = 0; o < n; o++) { const m = d[o] | d[o+n] << 8, i = o > 511, j = o & 511; z[o] = ((m >> 1) ^ -(m & 1)) + (i ? z[o-512] : 0) + (j ? z[o-1] : 0) - (i && j ? z[o-513] : 0); }
   const t = new THREE.DataTexture(z, 512, 512, THREE.RedFormat, THREE.FloatType); t.internalFormat = 'R32F'; t.needsUpdate = true; return t; })();
+/* heights go from pass to pass as plain numbers, or, on a chip that cannot draw those, as metres and 1024ths in three bytes */
+const FLOATS = !!renderer.getContext().getExtension('EXT_color_buffer_float');
 const NOISE_GL = `precision highp float;precision highp int;precision highp sampler2D;
+${FLOATS ? 'float HR(vec4 t){return t.r;}vec4 HW(float h){return vec4(h,0.,0.,1.);}' : 'float HR(vec4 t){t=floor(t*255.+.5);return (t.r*65536.+t.g*256.+t.b)/1024.-512.;}vec4 HW(float h){float v=clamp(floor((h+512.)*1024.+.5),0.,16777215.),a=floor(v/65536.),b=floor((v-a*65536.)/256.);return vec4(a,b,v-a*65536.-b*256.,255.)/255.;}'}
 #define PI 3.14159265
 vec3 h3(ivec2 p,int s){uvec3 q=uvec3(uint(p.x),uint(p.y),uint(s))*uvec3(1597334673u,3812015801u,2798796415u);uint n=q.x^q.y^q.z;q=uvec3(n*1597334673u,n*3812015801u,n*2798796415u);q^=q>>15;return vec3(q*uvec3(2654435761u))*(1./4294967295.);}
 float vn(vec2 p,int s){ivec2 i=ivec2(floor(p));vec2 f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(h3(i,s).x,h3(i+ivec2(1,0),s).x,f.x),mix(h3(i+ivec2(0,1),s).x,h3(i+ivec2(1,1),s).x,f.x),f.y)*2.-1.;}
@@ -15,7 +18,7 @@ float v3(vec3 p,int s){ivec3 i=ivec3(floor(p));vec3 f=fract(p);f=f*f*(3.-2.*f);i
 float f3(vec3 p,int s,int o){float a=1.,t=0.,r=0.;for(int k=0;k<o;k++){r+=a*v3(p,s+k*17);t+=a;a*=.55;p=p*2.03+5.1;}return r/t;}
 float fb(vec2 p,int s,int o){float a=1.,t=0.,r=0.;for(int k=0;k<o;k++){r+=a*vn(p,s+k);t+=a;a*=.5;p=mat2(1.6,1.2,-1.2,1.6)*p+7.3;}return r/t;}
 float ss(float a,float b,float x){x=clamp((x-a)/(b-a),0.,1.);return x*x*(3.-2.*x);}
-`, HGET = `uniform sampler2D uH;uniform vec4 uO;uniform int uN;float H(ivec2 p){return texelFetch(uH,clamp(p,ivec2(0),ivec2(uN-1)),0).r;}
+`, HGET = `uniform sampler2D uH;uniform vec4 uO;uniform int uN;float H(ivec2 p){return HR(texelFetch(uH,clamp(p,ivec2(0),ivec2(uN-1)),0));}
 vec2 slope(ivec2 P){return vec2(H(P+ivec2(1,0))-H(P-ivec2(1,0)),H(P+ivec2(0,1))-H(P-ivec2(0,1)))/(2.*uO.z);}`;
 /* uO: corner of the map and metres per point. uK: map of the road's own hillside: height, distance from the road, 1 below the road, height of the road */
 const PASS = {
@@ -29,22 +32,22 @@ void main(){vec2 p=uO.xy+gl_FragCoord.xy*uO.z;float z=(p.y+16384.)/16.;int zi=in
   float X=p.x-rv;bool far=X<0.;X=abs(X);float t=X-(far?uV.x*(1.+.3*vn(vec2(p.y/800.,3.),9)):uV.y),h=0.;if(t>0.)h=sheet(vec2(t,((far?-1.:1.)*uV.w*p.y+(far?uZ.y:uZ.x)))/${BIG_()}.)*uV.z;
   // the shore wanders, long islands of gravel lie in the stream, and the flat beside it rises slowly
   float sd=far?3.:8.,bk=uZ.z-5.+10.*vn(vec2(p.y/150.,sd),41)+5.*vn(vec2(p.y/49.,sd+9.),42),bar=vn(vec2(p.x/30.,p.y/170.),43)+.55*vn(vec2(p.x/14.,p.y/63.),44),bed=mix(-2.6,2.2,ss(.42,.72,bar-.55*uZ.w)*ss(uZ.z*.98,uZ.z*.7,X));h=max(h,1.55+.022*(X-bk));
-  vec4 k=near(p);float m=ss(80.,430.,k.y);vec2 L=vec2(textureSize(uK,0)),e=max(max(uKO.xy-p,p-uKO.xy-(L-1.)*uKO.z),vec2(0.));h=mix(h,smin(h,k.w-.30*(k.y+length(e)),40.),clamp(k.z,0.,1.)*ss(500.,60.,length(e)));h=mix(k.x,h,m);o=vec4(mix(bed,h,ss(bk-11.,bk+5.,X)),0.,0.,1.);}`,
+  vec4 k=near(p);float m=ss(80.,430.,k.y);vec2 L=vec2(textureSize(uK,0)),e=max(max(uKO.xy-p,p-uKO.xy-(L-1.)*uKO.z),vec2(0.));h=mix(h,smin(h,k.w-.30*(k.y+length(e)),40.),clamp(k.z,0.,1.)*ss(500.,60.,length(e)));h=mix(k.x,h,m);o=HW(mix(bed,h,ss(bk-11.,bk+5.,X)));}`,
   /* one size of gullies: they run down the slope that the size before left behind, so they branch the way water makes them. uC: spacing, depth, sharpness, seed */
   gully: HGET + `uniform vec4 uC,uKO;uniform sampler2D uK;out vec4 o;
 void main(){ivec2 P=ivec2(gl_FragCoord.xy);vec2 p=uO.xy+gl_FragCoord.xy*uO.z;float h=H(P);int r=max(1,int(uC.x*.14/uO.z+.5));float e=2.*float(r)*uO.z,x1=H(P+ivec2(r,0)),x0=H(P-ivec2(r,0)),y1=H(P+ivec2(0,r)),y0=H(P-ivec2(0,r));
   vec2 g=vec2(x1-x0,y1-y0)/e;float G=length(g)+1e-4;vec2 s=vec2(-g.y,g.x)/G*2.*PI,q=p/uC.x;ivec2 c=ivec2(floor(q));float A=0.,B=0.;
   for(int a=-1;a<=2;a++)for(int b=-1;b<=2;b++){ivec2 k=c+ivec2(a,b);vec3 j=h3(k,int(uC.w));vec2 v=q-vec2(k)-(j.xy-.5)*.95;float d=dot(v,v);if(d>4.)continue;float t=exp(-2.1*d)-.00022,f=dot(v,s)+j.z*2.*PI;A+=cos(f)*t;B+=sin(f)*t;}
   float v=asin(A/max(length(vec2(A,B)),.05)*uC.z)/asin(uC.z),lap=(x1+x0+y1+y0-4.*h)/(e*.5),fade=1.-.55*ss(.35,1.1,-lap),st=ss(.42,.95,G)*(1.-.35*ss(1.8,3.2,G))+.16*ss(.08,.42,G),vary=.55+.9*ss(-.5,.6,fb(p/(uC.x*7.),int(uC.w)+40,2));
-  vec2 L=vec2(textureSize(uK,0));float rd=texelFetch(uK,ivec2(clamp((p-uKO.xy)/uKO.z+.5,vec2(0.),L-1.)),0).y;o=vec4(h+v*uC.y*st*fade*vary*ss(16.,60.+uC.x*.6,rd),0.,0.,1.);}`,
+  vec2 L=vec2(textureSize(uK,0));float rd=texelFetch(uK,ivec2(clamp((p-uKO.xy)/uKO.z+.5,vec2(0.),L-1.)),0).y;o=HW(h+v*uC.y*st*fade*vary*ss(16.,60.+uC.x*.6,rd));}`,
   /* broken rock on the steep faces: ledges where hard beds stick out, and blocks */
   crag: HGET + `uniform vec4 uKO;uniform sampler2D uK;out vec4 o;void main(){ivec2 P=ivec2(gl_FragCoord.xy);vec2 p=uO.xy+gl_FragCoord.xy*uO.z;float h=H(P),G=length(slope(P)),k=ss(.75,1.5,G),y=h+dot(p,vec2(.13,.07))+26.*fb(p/420.,81,2),a=0.;
   for(int i=0;i<3;i++){float w=i==0?74.:i==1?31.:13.;if(w<uO.z*1.6)break;float t=y/w+.35*vn(p/(w*5.),84+i),f=t-floor(t);a+=(ss(.55,.95,f)-f)*w*(.34+.25*vn(p/(w*9.),90+i));}
-  a+=9.*(1.-abs(vn(p/31.,95)))*vn(p/58.,96)+5.*vn(p/15.,97);vec2 L=vec2(textureSize(uK,0));float rd=texelFetch(uK,ivec2(clamp((p-uKO.xy)/uKO.z+.5,vec2(0.),L-1.)),0).y;o=vec4(h+a*k*ss(20.,90.,rd),0.,0.,1.);}`,
-  slide: HGET + `out vec4 o;void main(){ivec2 P=ivec2(gl_FragCoord.xy);vec2 p=uO.xy+gl_FragCoord.xy*uO.z;float h=H(P),d=0.,T=(1.25+.35*fb(p/260.,33,3))*uO.z;for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++){if(a==0&&b==0)continue;float l=length(vec2(a,b)),e=H(P+ivec2(a,b))-h,m=T*l;d+=(max(e-m,0.)+min(e+m,0.))/l;}o=vec4(h+d*.11,0.,0.,1.);}`,
+  a+=9.*(1.-abs(vn(p/31.,95)))*vn(p/58.,96)+5.*vn(p/15.,97);vec2 L=vec2(textureSize(uK,0));float rd=texelFetch(uK,ivec2(clamp((p-uKO.xy)/uKO.z+.5,vec2(0.),L-1.)),0).y;o=HW(h+a*k*ss(20.,90.,rd));}`,
+  slide: HGET + `out vec4 o;void main(){ivec2 P=ivec2(gl_FragCoord.xy);vec2 p=uO.xy+gl_FragCoord.xy*uO.z;float h=H(P),d=0.,T=(1.25+.35*fb(p/260.,33,3))*uO.z;for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++){if(a==0&&b==0)continue;float l=length(vec2(a,b)),e=H(P+ivec2(a,b))-h,m=T*l;d+=(max(e-m,0.)+min(e+m,0.))/l;}o=HW(h+d*.11);}`,
   /* which way the ground faces, whether the sun gets there past the other mountains, and how much sky it sees */
   light: HGET + `uniform sampler2D uF;uniform vec4 uP;uniform int uM;uniform vec3 uSun;out vec4 o;
-float B(sampler2D t,vec2 q,int n){q=clamp(q-.5,vec2(0.),vec2(float(n)-1.01));ivec2 i=ivec2(q);vec2 f=q-vec2(i);return mix(mix(texelFetch(t,i,0).r,texelFetch(t,i+ivec2(1,0),0).r,f.x),mix(texelFetch(t,i+ivec2(0,1),0).r,texelFetch(t,i+ivec2(1,1),0).r,f.x),f.y);}
+float B(sampler2D t,vec2 q,int n){q=clamp(q-.5,vec2(0.),vec2(float(n)-1.01));ivec2 i=ivec2(q);vec2 f=q-vec2(i);return mix(mix(HR(texelFetch(t,i,0)),HR(texelFetch(t,i+ivec2(1,0),0)),f.x),mix(HR(texelFetch(t,i+ivec2(0,1),0)),HR(texelFetch(t,i+ivec2(1,1),0)),f.x),f.y);}
 float Y(vec2 p){vec2 a=(p-uO.xy)/uO.z;float e=float(uN)-1.;if(a.x>1.&&a.y>1.&&a.x<e&&a.y<e)return B(uH,a,uN);return B(uF,(p-uP.xy)/uP.z,uM);}
 void main(){ivec2 P=ivec2(gl_FragCoord.xy);vec2 p=uO.xy+gl_FragCoord.xy*uO.z;float h=H(P);vec2 g=slope(P);vec3 n=normalize(vec3(-g.x,1.,-g.y));
   vec2 d=normalize(uSun.xz);float tn=uSun.y/length(uSun.xz),m=1.,t=uO.z*1.5;for(int i=0;i<80;i++){float y=h+1.+t*tn-Y(p+d*t);m=min(m,y/t);if(m<-.02||h+t*tn>3600.||t>14000.)break;t=t*1.065+uO.z*.6;}
@@ -78,7 +81,7 @@ for (const k in PASS) passM[k] = new THREE.RawShaderMaterial({ glslVersion: THRE
 const chipDone = async () => { const f = glx.fenceSync(glx.SYNC_GPU_COMMANDS_COMPLETE, 0); glx.flush(); for (let i = 0; i < 400; i++) { if (glx.clientWaitSync(f, 0, 0) !== glx.TIMEOUT_EXPIRED) break; await new Promise(r => setTimeout(r, 4)); } glx.deleteSync(f); };
 async function pass(k, u, to, parts = 1) { const m = passM[k]; for (const n in u) (m.uniforms[n] ||= { value: null }).value = u[n]; m.uniformsNeedUpdate = true; passO.material = m; const n = to.width; to.scissorTest = parts > 1;
   for (let i = 0; i < parts; i++) { if (parts > 1) to.scissor.set(0, Math.floor(n*i/parts), n, Math.ceil(n/parts)); renderer.setRenderTarget(to); renderer.render(passS, passC); renderer.setRenderTarget(null); if (parts > 1) await chipDone(); } to.scissorTest = false; to.scissor.set(0, 0, n, n); }
-const heightRT = n => new THREE.WebGLRenderTarget(n, n, { type: THREE.FloatType, format: THREE.RedFormat, internalFormat: 'R32F', minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }), paintRT = n => new THREE.WebGLRenderTarget(n, n, { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, depthBuffer: false, anisotropy: LEAN ? 2 : 6 });
+const heightRT = n => new THREE.WebGLRenderTarget(n, n, { ...(FLOATS ? { type: THREE.FloatType, format: THREE.RedFormat, internalFormat: 'R32F' } : {}), minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }), paintRT = n => new THREE.WebGLRenderTarget(n, n, { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, depthBuffer: false, anisotropy: LEAN ? 2 : 6 });
 /* the colours of a region's stone, grass, soil and forest */
 const SOIL = { alpine: { r: [[.040,.043,.050],[.175,.168,.158]], g: [[.060,.075,.022],[.190,.150,.060]], d: [.150,.125,.095], f: [.020,.031,.015] }, desert: { r: [[.075,.058,.047],[.275,.215,.160]], g: [[.130,.105,.062],[.235,.185,.110]], d: [.205,.160,.112], f: [.05,.06,.03] }, green: { r: [[.030,.030,.027],[.115,.104,.085]], g: [[.038,.075,.013],[.100,.120,.030]], d: [.130,.070,.040], f: [.014,.030,.010] } };
 const riverBend = { z0: 0, z1: 0, a: 1, b: 1 }, riverAt = z => { const f = (t, s) => t > 0 ? s*(Math.sqrt(t*t + 8e5) - 894.4)*.60 : 0; return riverX(z) + f(z - riverBend.z1 - 420, riverBend.b) + f(riverBend.z0 - 420 - z, riverBend.a); };

@@ -4,14 +4,15 @@ A 3D driving game on Indian mountain roads, made with three.js. It runs in the b
 
 [![Download the game](docs/download.svg)](https://github.com/gsrkas101/pahadi-taxi/releases/latest/download/Pahadi-Taxi.html)
 
-One file, about 1.4 MB. Open it when it has downloaded and the game starts in your browser. Nothing to install, and it works offline.
+One file, about 4 MB. Open it when it has downloaded and the game starts in your browser. Nothing to install, and it works offline.
 
-![The main menu, with an Ambassador taxi in Ladakh](docs/menu.jpg)
+![Driving through Kashmir in autumn](docs/drive.jpg)
 
 - 64 roads in 8 regions, from Kullu to Ladakh, plus a road of the day and a road maker
 - An endless road: every tunnel comes out in another region
 - 8 vehicles: Ambassador, auto-rickshaw, hatchback, motorbike, jeep, tempo traveller, bus and truck
 - 7 ways to play: taxi, bus service, goods, time trial, yatra, endless and free drive
+- Mountains worn down by simulated rivers, landslides and glaciers, with real rock faces, forests, snow and moving clouds
 - Rain, fog, snow, storms and night, with cows, sheep, yaks and one elephant with right of way
 - Every vehicle has its own weight, gears, tyres and springs: a loaded bus leans, dives and needs room to stop
 - A crash never ends the drive: the car goes back on the road and you carry on
@@ -39,6 +40,8 @@ On a phone the game plays sideways, even with rotation locked. "Turn screen" in 
 
 ![Driving on a phone, with the steering wheel on screen](docs/phone.jpg)
 
+![The menu: eight roads of a region along one line](docs/menu.jpg)
+
 ## Change the game
 
 Edit the files in `src/`, then run:
@@ -55,8 +58,9 @@ This joins them into `index.html`, which you can open to try the change. It load
 | `10_core.js` | Renderer, sky, weather |
 | `20_car.js` | The Ambassador |
 | `25_regions.js` | Regions and their roads |
-| `29_relief.js` | The carved shape of the mountains (written by `tools/relief.mjs`) |
+| `28_carve.js`, `29_ground.js` | The landscape around a road, its light, rock, soil and snow |
 | `30_world.js`, `31_flora.js` | Road survey, terrain, trees |
+| `34_bodies.js` | People and animals |
 | `35_props.js`, `36_landmarks.js`, `37_tunnel.js` | Walls, signs, villages, bridges, tunnels |
 | `40_traffic.js`, `41_vehicles.js` | Traffic and the other vehicles |
 | `50_fx.js`, `60_audio.js` | Picture effects and sound |
@@ -64,7 +68,14 @@ This joins them into `index.html`, which you can open to try the change. It load
 | `68_physics.js` | Tyres, engine and gears, springs, crashes, falling |
 | `70_game.js`, `80_ui.js` | Driving, rules, input, menus |
 
-The surfaces of rock, grass, scree and forest are the pictures in `assets/`, painted by `tools/surfaces.py`.
+What is in `assets/` is made by the scripts in `tools/`:
+
+| Script | What it makes |
+| --- | --- |
+| `massif.py` | The mountain ranges: 20 km of valley side, worn for a few million years |
+| `crag.py`, `face.py`, `masonry.py` | Rock close by and far away, stone walls |
+| `foliage.py`, `clouds.py` | Sprigs of leaves and needles, clouds |
+| `bodies.py` | People and animals, modelled as soft shapes and turned into triangles |
 
 To make the one-file download again, run `npm install` once, then:
 
@@ -78,4 +89,4 @@ The saved game is kept in the browser's local storage.
 
 ## Made with
 
-[three.js](https://threejs.org) (MIT licence), and the fonts Mukta and Yatra One (SIL Open Font License).
+[three.js](https://threejs.org) (MIT licence), and the fonts Mukta, Cormorant Garamond and Yatra One (SIL Open Font License). The pictures of grass and gravel are based on the public domain photographs that come with [scikit-image](https://scikit-image.org).
