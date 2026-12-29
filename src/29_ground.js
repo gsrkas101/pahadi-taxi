@@ -36,7 +36,11 @@ void main(){vec2 u=(vW.xz-uMap.xy)*uMap.z;vec4 A=texture2D(uA,u),W=texture2D(uL,
 #else
   float turfy=smoothstep(.74,.52,a.b/max(a.r,.001));
 #endif
-  vec3 dX=dFdx(vW),dY=dFdy(vW);bool ax=abs(n.x)+(nz.b-.5)*.2>abs(n.z);vec2 q=ax?vW.zy:vW.xy,qx=ax?dX.zy:dX.xy,qy=ax?dY.zy:dY.xy;
+  vec3 dX=dFdx(vW),dY=dFdy(vW),fc=n;
+#ifdef NEAR
+  fc=cross(dX,dY);fc/=max(length(fc.xz),1e-9); // the face as it really stands: laid on by the smoothed normal, the picture smears where the two disagree
+#endif
+  bool ax=abs(fc.x)+(nz.b-.5)*.2>abs(fc.z);vec2 q=ax?vW.zy:vW.xy,qx=ax?dX.zy:dX.xy,qy=ax?dY.zy:dY.xy;
   float L=log2(max(d,20.)*.42),k=floor(L),f=smoothstep(.15,.85,L-k),S=exp2(-k),T=S*.5,slo=smoothstep(.25,.7,1.-n.y*n.y);vec4 r=vec4(.5);
   if(slo+rk>.01)r=mix(textureGrad(uRock,q*S,qx*S,qy*S),textureGrad(uRock,q*T+.37,qx*T,qy*T),f);
 #ifdef NEAR
