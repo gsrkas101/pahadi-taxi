@@ -57,18 +57,29 @@ const PIC = { auto: 0, sharp: 1.3, balanced: 1, fast: .7 }, picMax = () => Math.
    or, where that would take a very coarse picture, the first above 15 ms, which is a calmer drive than now one beat and now two */
 const beat = { ms: 16.7, l: [], up: 0, two: false }, budget = two => beat.ms*Math.ceil((two ? 15 : 10.9)/beat.ms);
 function seeBeat(gap) { if (gap < 3.5) return; beat.l.push(gap); if (beat.l.length < 90) return; const m = beat.l.sort((a, b) => a-b)[9]; beat.l = []; if (m < beat.ms*.9) { beat.ms = m; beat.up = 0; } else if (m > beat.ms*1.12 && m < 17.6) { if (++beat.up > 6) { beat.ms = m; beat.up = 0; } } else beat.up = 0; }
-let scale = 1, reach = 1; const chip = { ext: glx.getExtension('EXT_disjoint_timer_query_webgl2'), q: null, on: false, ms: 0, n: 0, js: 0, gap: 16, wait: 0, tried: null, cap: 0, capT: 0 };
+let scale = 1, reach = LEAN ? .75 : 1; const chip = { ext: glx.getExtension('EXT_disjoint_timer_query_webgl2'), q: null, on: false, ms: 0, n: 0, js: 0, gap: 16, wait: 0, tried: null, cap: 0, capT: 0 };
 function chipStart() { if (!chip.ext || chip.q) return; chip.q = glx.createQuery(); glx.beginQuery(chip.ext.TIME_ELAPSED_EXT, chip.q); chip.on = true; }
 function chipStop() { if (chip.on) { glx.endQuery(chip.ext.TIME_ELAPSED_EXT); chip.on = false; } }
 function chipRead() { if (!chip.q || chip.on || !glx.getQueryParameter(chip.q, glx.QUERY_RESULT_AVAILABLE)) return; if (!glx.getParameter(chip.ext.GPU_DISJOINT_EXT)) { const ms = glx.getQueryParameter(chip.q, glx.QUERY_RESULT)/1e6; chip.ms += (ms - chip.ms)*(chip.n++ < 3 ? .6 : .12); } glx.deleteQuery(chip.q); chip.q = null; }
 /* called once a frame while driving; js: milliseconds of page work, gap: milliseconds since the last frame */
-function tunePicture(js, gap) { chipRead(); if (gap > 200) return; seeBeat(gap); const F = budget(beat.two), late = chip.gap > F*1.18; chip.js += (js - chip.js)*.05; chip.gap += (Math.min(gap, 60) - chip.gap)*.05; if (chip.cap && (chip.capT -= gap) < 0) chip.cap = 0; if ((chip.wait -= gap) > 0) return; chip.wait = 900;
-  const d = chip.js > F*.72 ? Math.max(.55, reach-.15) : chip.js < F*.5 && reach < 1 ? Math.min(1, reach+.1) : reach; if (d !== reach) { reach = d; chip.wait = 2500; }
-  if (picFix()) return; let s = scale;
+/* the rhythm: a picture on every n-th beat of the screen. An even 45 a second looks smoother than 90, 45 and 30 in turn, and nowhere is that seen as well as in a bend.
+   Too many late ones: a beat more for everybody. A long time without, and work enough left over: a beat less, and if that was too hopeful the next try waits longer */
+const even = { n: 1, all: 0, late: 0, miss: 0, bad: 0, good: 0, hold: 4, dt: 1/60, owe: 0 };
+function keepTime(gap) { if (gap > 200) return; const e = even, b = beat.ms; e.all++; if (gap > (e.n + .5)*b) e.late++; if (e.all < 50) return; const r = e.miss = e.late/e.all; e.all = e.late = 0;
+  if (r > .1) { e.good = 0; const next = (e.n+1)*b; if (next < 24 || (next < 35 && ++e.bad > 4)) { /* below 40 a second only when a lighter picture has not helped either */ if (e.up) e.hold = Math.min(40, e.hold*2); e.n++; e.up = e.bad = 0; } }
+  else { e.bad = Math.max(0, e.bad-1); if (r < .04 && ++e.good > e.hold && e.n > 1 && Math.max(chip.js, chip.ms)*1.25 < (e.n-1)*b) { e.n--; e.up = 1; e.good = e.bad = 0; } }
+  if (e.n*b > 15 && b < 15) beat.two = true; }
+/* shadows are a fifth of the work. Phones, and computers that cannot keep up otherwise, get them only near the car */
+let light = false; function goLight() { if (light) return; light = byKind.on = true; const c = sun.shadow.camera; SHADE.r = 28; SHADE.n = 768; c.left = c.bottom = -28; c.right = c.top = 28; c.updateProjectionMatrix(); sun.shadow.mapSize.set(768, 768); sun.shadow.map?.dispose(); sun.shadow.map = null; even.bad = 0; chip.wait = 1500; }
+/* the time that passes in the game: the same total as on the clock, without the jumps from one picture to the next */
+function evenTime(raw) { const e = even; if (raw > .1) { e.owe = 0; return Math.min(raw, .05); } e.dt += (raw - e.dt)*.15; const dt = clamp(e.dt + e.owe*.08, .002, .05); e.owe = clamp(e.owe + raw - dt, -.05, .05); return dt; }
+function tunePicture(js, gap) { chipRead(); if (gap > 200) return; const F = budget(beat.two), late = chip.gap > F*1.18 || even.miss > .1; chip.js += (js - chip.js)*.05; chip.gap += (Math.min(gap, 60) - chip.gap)*.05; if (chip.cap && (chip.capT -= gap) < 0) chip.cap = 0; if ((chip.wait -= gap) > 0) return; chip.wait = 900;
+  const d = chip.js > F*.72 || (even.miss > .1 && scale < .68) ? Math.max(.55, reach-.15) : chip.js < F*.5 && reach < 1 && even.miss < .04 ? Math.min(1, reach+.1) : reach; if (d !== reach) { reach = d; chip.wait = 2500; }
+  if (even.miss > .1 && (scale < .72 || reach < .6)) goLight(); if (picFix()) return; let s = scale;
   if (chip.ext) { if (chip.n < 6) return; if (chip.ms > F*.8 || (late && chip.ms > F*.48)) { s = scale*clamp(Math.sqrt(F*.66/chip.ms), .78, .93); chip.cap = scale; chip.capT = 45e3; } else if (!late && chip.ms < F*.56) { s = scale*Math.min(1.12, Math.sqrt(F*.66/chip.ms)); if (chip.cap) s = Math.max(scale, Math.min(s, chip.cap*.95)); } /* a size that dropped frames is not tried again for a while */
-    if (!beat.two && F < 14 && s < scale && s < .72*Math.min(1, picMax())) { beat.two = true; chip.cap = 0; return; } if (beat.two && scale > picMax()*.98 && chip.ms < budget(false)*.5) beat.two = false; }
+    if (!beat.two && F < 14 && s < scale && s < .72*Math.min(1, picMax())) { beat.two = true; chip.cap = 0; return; } if (beat.two && even.n*beat.ms < 15 && scale > picMax()*.98 && chip.ms < budget(false)*.5) beat.two = false; }
   else if (chip.tried) { if (chip.gap > chip.tried.gap*.93) { s = chip.tried.s; chip.floor = s; } chip.tried = null; } // no faster for being smaller: put it back
-  else if (chip.gap > F*1.4 && scale > (chip.floor || 0)) { chip.tried = { s: scale, gap: chip.gap }; s = scale*.85; } else if (chip.gap < F*1.05 && scale < 1) s = scale*1.05;
+  else if ((chip.gap > F*1.4 || even.miss > .25) && scale > (chip.floor || 0)) { chip.tried = { s: scale, gap: chip.gap }; s = scale*.85; } else if (chip.gap < F*1.05 && scale < 1) s = scale*1.05;
   s = clamp(s, .62, picMax()); if (Math.abs(s/scale-1) < .045) return; scale = s; opt.sc = +s.toFixed(3); chip.n = 0; chip.wait = chip.ext ? 1100 : 2200; chip.next = true; } /* the new size waits for the next picture: this one is already drawn */
 /* on a phone held upright the page can be turned a quarter, so the game is always played sideways */
 let turned = false; const sideWanted = () => document.body.classList.contains('touch') && (opt.side ?? 1) === 1;

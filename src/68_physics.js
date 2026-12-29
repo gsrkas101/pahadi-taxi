@@ -59,12 +59,15 @@ function watchRoad(dt, u) { aid.top = 99; aid.kR = aid.kL = 0; aid.xR = 9; aid.x
   aid.home = !busy && aid.idle > .9 && pl.d > -.95 && !coins.some(c => c.on && c.s > pl.s-2 && c.s < pl.s+32 && Math.abs(c.d - pl.d) < 1.7);
   aid.top = top; const over = v - top; if (over > -.7) { u.t *= clamp(-over/.7, 0, 1); if (over > 0) u.b = Math.max(u.b, clamp(.12 + over*.6, 0, 1)); } }
 
+/* the player's hands on the wheel. An arrow is all or nothing, a hand is not: the wheel starts to turn softly, goes further the longer the arrow is held, and eases back when it is let go.
+   Pressing again soon in the same bend goes on from there. A wheel on the screen or a stick is followed as it is, only without the steps between two touches */
+function steerWheel(dt, u) { const st = pl.st, same = u.s*st >= 0; let to = u.s, w = 34; if (u.key) { pl.hold = u.s ? same ? Math.min(1, pl.hold + dt/.5) : 0 : Math.max(0, pl.hold - dt/.3); to = u.s*(.45 + .55*pl.hold); w = u.s && same ? 22 : 20; } pl.sv += (w*w*(to - st) - 2*w*pl.sv)*dt; pl.st = clamp(st + pl.sv*dt, -1, 1); }
 /* ---- one small step of the road journey */
 function drive(dt, u) {
   const hp = helped(u) && pl.v > -.4 && !(u.b > 0 && pl.v < .5) ? 1 : 0, me = byHand(u) ? 1 : 0, easy = hp || me, G = 1 + .2*hp + .3*me; // G: the tyres hold sideways a little better than real ones
   const R = road, lo = looseness(), wet = wx.wet && !wx.road ? wx.wet : 0; let mu = gripNow(); let c = Math.cos(pl.a), s = Math.sin(pl.a), vf = pl.vx*c + pl.vz*s, vl = -pl.vx*s + pl.vz*c, yr = pl.yaw; const sp = Math.abs(vf), L = C.lf + C.lr; mu *= 1 - .14*wet*clamp((sp-17)/10, 0, 1); // standing water carries a fast tyre
   // hands and feet: quick, but not instant
-  const rate = Math.abs(u.s) > Math.abs(pl.st) && u.s*pl.st >= 0 ? 14 : 18; pl.st += clamp(u.s - pl.st, -rate*dt, rate*dt); pl.thr += clamp((u.t||0) - pl.thr, -12*dt, 8*dt); const wantB = u.b > 0 && vf > .4 ? u.b : 0; pl.brk += clamp(wantB - pl.brk, -14*dt, 9*dt);
+  const rate = Math.abs(u.s) > Math.abs(pl.st) && u.s*pl.st >= 0 ? 14 : 18; if (!opt.pilot && !auto) steerWheel(dt, u); else pl.st += clamp(u.s - pl.st, -rate*dt, rate*dt); pl.thr += clamp((u.t||0) - pl.thr, -12*dt, 8*dt); const wantB = u.b > 0 && vf > .4 ? u.b : 0; pl.brk += clamp(wantB - pl.brk, -14*dt, 9*dt);
 
   // steering. A full turn of the wheel is as much as the front tyres can use at this speed, so the keys never ask for more than the road gives
   const pk = peakAt(lo), side = mu*1.17*G, lock = .64*Math.min(1.12, C.turn), most = Math.min(lock, Math.atan(L*side*GR/Math.max(sp*sp, 1)) + pk*1.04); const yh = 0, p = at(pl.s), rs = wrap(pl.a - p.a + p.k*DS*.5); // against the true direction of the road here. The stored one jumps from point to point, and is half a step ahead
@@ -93,7 +96,7 @@ function drive(dt, u) {
   const ay = Yf*Math.cos(dl) + Yr; ax -= Yf*Math.sin(dl)*.8 + air_ + Math.sign(vf)*Math.min(sp*3, roll); yr += (C.lf*Yf*Math.cos(dl) - C.lr*Yr)/k2*dt*(1 - hw*.7); const top = side*GR/Math.max(sp, 4); if (!u.h && !hw && Math.abs(yr) > top) yr += (Math.sign(yr)*top - yr)*Math.min(1, dt*16); /* the nose does not turn faster than the tyres can bend the path */ if (Math.abs(tail) > .5 && yr*tail < 0) yr *= 1 - Math.min(1, dt*(Math.abs(tail) - .5)*12); // nobody lets it go right round
   if (hw) yr += (ask - yr)*Math.min(1, dt*16)*hw; if (aid.still > .4) yr = -Math.sign(rs)*1.5;
   // at walking pace a car simply goes where its front wheels point
-  const near = 13*(1 - clamp((sp-5)/12, 0, 1))*(1-hw), turnIn = Math.max(near, me*13); if (turnIn && !u.h && sp > .3) { const g = me ? Math.min(side*GR, 9*clamp(1.3 - C.hl*.13, .66, 1))*Math.abs(pl.st)/Math.max(sp, 3) /* enough for any hairpin at 40, and not so much that a held arrow throws the car across the road */ : side*GR/Math.max(sp, 3), w = clamp(vf*Math.tan(dl)/L, -g, g); yr += (w - yr)*Math.min(1, dt*turnIn); }
+  const near = 13*(1 - clamp((sp-5)/12, 0, 1))*(1-hw), turnIn = Math.max(near, me*20); if (turnIn && !u.h && sp > .3) { const g = me ? Math.min(side*GR, 9*clamp(1.3 - C.hl*.13, .66, 1))*Math.abs(pl.st)/Math.max(sp, 3) /* enough for any hairpin at 40, and not so much that a held arrow throws the car across the road */ : side*GR/Math.max(sp, 3), w = clamp(vf*Math.tan(dl)/L, -g, g); yr += (w - yr)*Math.min(1, dt*turnIn); }
   pl.acc = ax; pl.lat = ay; let acc = ax - slope; if (u.t <= 0 && u.b <= 0 && sp < .6) { acc = 0; vf *= .8; } // the foot rests on the brake at a stop
 
   // beside a wall the nose can be turned along it or away from it, never into it
