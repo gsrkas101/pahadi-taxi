@@ -42,7 +42,7 @@ for (const v of TV) pack(v);
    hl, hw half length and width, turn: nimbleness, soft: how gently passengers ride, hurt: damage taken,
    cam: distance and height, eye: driver's view, pay: fare multiplier, jobs: t taxi, b bus, g goods */
 const CARS = [
-  { k: 'amby', n: 'Ambassador', d: 'Heavy, comfortable, forgiving. Where everyone starts.', price: 0, grip: 1, brk: 7.6, turn: 1, hl: 2.05, hw: .78, soft: 1, hurt: 1, cam: [6.3, 2.25], eye: [.62, 1.34, 0], pay: 1, jobs: 'tg', pitch: 1 },
+  { k: 'amby', n: 'Ambassador', d: 'Heavy, comfortable, forgiving. Where everyone starts.', price: 0, grip: 1, brk: 7.6, turn: 1, hl: 2.05, hw: .78, soft: 1, hurt: 1, cam: [6.3, 2.45], eye: [.62, 1.34, 0], pay: 1, jobs: 'tg', pitch: 1 },
   { k: 'auto', paint: 2, n: 'Auto-rickshaw', d: 'Slow on the climb, but it fits anywhere. Three wheels, no fear.', price: 900, grip: .95, brk: 7, turn: 1.3, hl: 1.3, hw: .63, soft: 1.15, hurt: 1.25, cam: [4.9, 2.1], eye: [.55, 1.35, 0], pay: .95, jobs: 'tg', pitch: 1.55, mk: () => mkAuto('#1c4a30') },
   { k: 'hatch', paint: 3, n: 'Little Eight Hundred', d: 'Light and quick to turn. Feels every pothole.', price: 1800, grip: 1.05, brk: 8.2, turn: 1.15, hl: 1.68, hw: .71, soft: 1.12, hurt: 1.1, cam: [5.5, 2.05], eye: [.42, 1.18, 0], pay: 1.05, jobs: 'tg', pitch: 1.3, mk: () => mkHatch('#b3261e') },
   { k: 'bike', paint: 5, n: 'Thumper 350', d: 'Fastest up the hill, one passenger, and nothing around you but air.', price: 3200, grip: 1.04, brk: 8.4, turn: 1.25, hl: 1.05, hw: .36, soft: 1.05, hurt: 1.8, cam: [4.4, 1.95], eye: [.12, 1.66, 0], pay: 1.1, jobs: 't', pitch: .72, mk: () => mkBike('#1b1c1d', 1) },

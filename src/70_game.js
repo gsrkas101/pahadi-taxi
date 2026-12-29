@@ -8,7 +8,7 @@ function setCar(k, lent) { C = specOf(k); hired = !!lent; const own = !lent && s
 let state = 'menu', def = null, checkpoints = [], free = false, mode = 'taxi';
 const pl = { x: 0, z: 0, y: 0, a: 0, vx: 0, vz: 0, yaw: 0, st: 0, i: 0, s: 0, d: 0, v: 0, slip: 0, pit: 0, rol: 0, gear: 1, rpm: 0, fall: 0, thr: 0, brk: 0, gr: 1, sh: 0, wt: 0, spin: 0, cry: 0 };
 const run = {}; const inp = { t: 0, b: 0, s: 0, h: 0 }, keys = {}; let auto = false, camMode = 0, clock = 0, shake = 0, hitCool = 0;
-car.rotation.order = 'YZX'; bake(shell, (p, m) => m === chrome || m === red ? m : plainer()(p, m)); const myBlob = blob(car, 4.3, 1.62); shell.traverse(o => { if (o.isMesh) o.receiveShadow = false; }); { const c = new THREE.Mesh(bodyLow, shadowOnly); c.castShadow = true; shell.add(c); } for (const { w } of wheels) w.children[0].castShadow = true;
+car.rotation.order = 'YZX'; bake(shell, (p, m) => m === chrome || m === red ? m : plainer()(p, m)); const myBlob = blob(car, 4.3, 1.62); shell.traverse(o => { if (o.isMesh) o.receiveShadow = false; }); { const c = new THREE.Mesh(bodyLow, shadowOnly); c.castShadow = true; shell.add(c); const b = new THREE.Mesh(new THREE.BoxGeometry(1.2, .22, 1.0).translate(-.66, 1.76, 0), shadowOnly); b.castShadow = true; shell.add(b); } for (const { w } of wheels) w.children[0].castShadow = true;
 const myGlow = [-1, 1].flatMap(s => { const a = glowSp(0xffffff, 1.1), b = glowSp(0xff3018, .6); a.position.set(2.02, .748, s*.635); b.position.set(-2.3, .74, s*.625); a.userData.f = 1; b.userData.f = -1; shell.add(a, b); return [a, b]; });
 
 const nap = () => new Promise(r => setTimeout(r, 16));

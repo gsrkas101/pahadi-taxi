@@ -630,7 +630,30 @@ for (const d of [1, -1]) { const m = new THREE.MeshStandardMaterial({ map: plate
 const sign = new THREE.Group(); shell.add(sign);
 { const c = document.createElement('canvas'); c.width = 256; c.height = 80; const g = c.getContext('2d'); g.fillStyle = '#e8dfc2'; g.fillRect(0, 0, 256, 80); g.fillStyle = '#151515'; g.font = '800 62px Arial,sans-serif'; g.textAlign = 'center'; g.fillText('TAXI', 128, 62);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const f = new THREE.MeshStandardMaterial({ map: t, emissive: 0xffe2a0, emissiveMap: t, emissiveIntensity: .7, roughness: .4 });
-  const q = new THREE.BoxGeometry(.09, .10, .32); q.clearGroups(); q.addGroup(0, 12, 0); q.addGroup(12, 24, 1); add(q, [f, dark], .02, 1.635, 0, sign); }
+  const q = new THREE.BoxGeometry(.09, .10, .32); q.clearGroups(); q.addGroup(0, 12, 0); q.addGroup(12, 24, 1); add(q, [f, dark], .20, 1.612, 0, sign); }
+// roof carrier with what the passengers brought: low enough to see the road over it
+const cargo = new THREE.Group(); shell.add(cargo);
+{ const dye = (g, c) => { g = g.index ? g.toNonIndexed() : g; const k = new THREE.Color(c), a = new Float32Array(g.attributes.position.count*3); for (let i = 0; i < a.length; i += 3) { a[i] = k.r; a[i+1] = k.g; a[i+2] = k.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+  const at_ = (g, x, y, z, rx = 0, ry = 0, rz = 0) => g.applyMatrix4(new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), V(1, 1, 1)));
+  // a bag: a box with round edges, soft by the amount sag; its cloth runs on at one size over every side
+  const bag = (c, w, h, d, r, sag = 0, n = 10) => { const g = new THREE.BoxGeometry(2, 2, 2, n, n, n), p = g.attributes.position, N = g.attributes.normal, u = g.attributes.uv, H = [w/2, h/2, d/2], K = [w, h, d].map(q => Math.min(r, q*.48));
+    for (let i = 0; i < p.count; i++) { const q = [p.getX(i), p.getY(i), p.getZ(i)], e = q.map((t, j) => { const a = Math.abs(t), I = H[j]-K[j]; return Math.sign(t)*(a < .61 ? a/.6*I : I+K[j]*(a-.6)/.4); }), m = e.map((t, j) => clamp(t, -(H[j]-K[j]), H[j]-K[j])), v = V(e[0]-m[0], e[1]-m[1], e[2]-m[2]); const nx = N.getX(i), ny = N.getY(i); v.normalize(); u.setXY(i, (Math.abs(nx) > .5 ? e[2] : e[0])*2.6, (Math.abs(ny) > .5 ? e[2] : e[1])*2.6);
+      const s = sag*(n2(e[0]*7+w*9, e[2]*7+e[1]*9) + .5*n2(e[0]*17, e[1]*17+e[2]*13)); p.setXYZ(i, m[0]+v.x*(K[0]+s), m[1]+v.y*(K[1]+s), m[2]+v.z*(K[2]+s)); N.setXYZ(i, v.x, v.y, v.z); } if (sag) g.computeVertexNormals(); return dye(g, c); };
+  const cloth = cv(256, 256, g => { g.fillStyle = '#b9b9b9'; g.fillRect(0, 0, 256, 256); for (let y = 0; y < 256; y += 4) for (let x = 0; x < 256; x += 4) { const a = ((x+y)/4)%2; g.fillStyle = `rgba(${a ? '255,255,255' : '0,0,0'},${.05+.10*Math.random()})`; g.fillRect(x, y, a ? 4 : 3, a ? 3 : 4); } for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${Math.random() < .6 ? '30,24,18' : '240,232,214'},${Math.random()*.10})`; g.beginPath(); g.ellipse(Math.random()*256, Math.random()*256, 2+Math.random()*26, 1+Math.random()*9, Math.random()*3, 0, 7); g.fill(); } }); cloth.wrapS = cloth.wrapT = THREE.RepeatWrapping;
+  const bagM = patch(new THREE.MeshStandardMaterial({ vertexColors: true, map: cloth, bumpMap: cloth, bumpScale: 1.2, roughness: .8, envMapIntensity: .55 })), B = [], y0 = 1.672, S = [];
+  // two suitcases side by side, a bedroll behind them, a sack in front
+  const case_ = (c, w, h, d, x, z, ry, strap) => { const L = [bag(c, w, h, d, .035)]; for (const q of [-1, 1]) L.push(at_(bag(strap, .034, h+.012, d+.012, .012, 0, 4), q*w*.27, 0, 0), at_(bag('#8d6b32', .042, .012, .03, .004, 0, 2), q*w*.27, h/2+.008, d*.32)); L.push(at_(bag(strap, .15, .022, .03, .01, 0, 4), 0, 0, d/2+.018), dye(at_(new THREE.BoxGeometry(w-.03, .006, d+.004), 0, h*.12, 0), '#1c140d')); for (const g of L) B.push(at_(g, x, y0+h/2, z, 0, ry, 0)); };
+  case_('#6b3f22', .60, .185, .43, -.62, .26, .03, '#3a2212'); case_('#2f4a4c', .56, .165, .40, -.60, -.24, -.05, '#20302f');
+  { const L = []; for (let i = 0; i <= 9; i++) L.push(new THREE.Vector2(i ? .012+.0125*i : 0, i%2 ? .425 : .432)); L.push(new THREE.Vector2(.132, .41), new THREE.Vector2(.136, .2), new THREE.Vector2(.131, 0)); const h = new THREE.LatheGeometry([...L, ...L.slice(0, -1).reverse().map(q => new THREE.Vector2(q.x, -q.y))].reverse(), 26); h.computeVertexNormals(); const u = h.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i)*2.2, u.getY(i)*3); B.push(at_(dye(h, '#7d7350'), -1.07, y0+.130, -.02, Math.PI/2, 0, 0)); for (const z of [-.24, .20]) B.push(at_(dye(new THREE.CylinderGeometry(.140, .140, .035, 26, 1, true), '#4a2c18'), -1.07, y0+.130, z, Math.PI/2, 0, 0)); }
+  B.push(at_(bag('#9a8358', .24, .17, .56, .075, .014), -.17, y0+.088, .10, 0, .06, 0));
+  // rope: over the lot and under the rail on both sides
+  const top = (x, z) => { let y = y0-.02; if (Math.hypot(x+1.07, 0) < .135 && Math.abs(z+.02) < .44) y = Math.max(y, y0+.13+Math.sqrt(.0196-(x+1.07)**2)); if (Math.abs(x+.62) < .31 && Math.abs(z-.26) < .225) y = Math.max(y, y0+.19); if (Math.abs(x+.60) < .29 && Math.abs(z+.24) < .21) y = Math.max(y, y0+.17); if (Math.abs(x+.17) < .125 && Math.abs(z-.10) < .28) y = Math.max(y, y0+.175); return y+.008; };
+  for (const [a, b] of [[-1.13, -1.00], [-.80, -.42], [-.42, -.80], [-.22, -.12]]) { const P = []; for (let i = 0; i <= 26; i++) { const z = lerp(-.545, .545, i/26), x = lerp(a, b, i/26); P.push([x, top(x, z), z]); } P[0][1] = P[26][1] = y0+.045; const Q = P.map(([x, y, z], i) => { let m = y; for (let k = 1; k < 5; k++) for (const j of [i-k, i+k]) if (P[j]) m = Math.max(m, P[j][1] - k*.055); return V(x, m, z); }); B.push(dye(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Q), 60, .0065, 5), '#b59a66')); }
+  const load = new THREE.Mesh(mergeGeometries(B.map(g => { g = g.index ? g.toNonIndexed() : g; for (const k in g.attributes) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k); return g; })), bagM); cargo.add(load);
+  // the carrier: two rails all round, slats, and feet in the gutter
+  const rod = (a, b, r = .0095) => S.push(put(new THREE.TubeGeometry(new THREE.LineCurve3(V(...a), V(...b)), 1, r, 7))), X0 = -1.30, X1 = .02, Z = .55; for (const [y, r] of [[1.655, .011], [1.742, .009]]) { for (const z of [-Z, Z]) rod([X0, y, z], [X1, y, z], r); for (const x of [X0, X1]) rod([x, y, -Z], [x, y, Z], r); }
+  for (let i = 1; i < 8; i++) rod([lerp(X0, X1, i/8), 1.657, -Z], [lerp(X0, X1, i/8), 1.657, Z], .008); for (const x of [X0, -.86, -.42, X1]) for (const z of [-Z, Z]) { rod([x, 1.655, z], [x, 1.742, z], .008); rod([x*.96-.03, 1.655, z], [x*.96-.03, roofT(x*.96-.03)-.075, z+Math.sign(z)*.075], .010); }
+  add(mergeGeometries(S), steel, 0, 0, 0, cargo); }
 
 // cabin: benches, dash, wheel, driver (right-hand drive)
 {
@@ -1371,7 +1394,7 @@ const woodT = cv(512, 256, g => { // timber upper storey: carved balcony, shutte
   g.fillStyle = '#6d4b30'; g.fillRect(0, 168, 512, 12); g.fillRect(0, 236, 512, 14); for (let x = 4; x < 512; x += 16) { g.fillStyle = x%32 ? '#77543a' : '#5e4028'; g.fillRect(x, 180, 8, 56); } });
 const winT = cv(512, 256, g => { g.fillStyle = '#000'; g.fillRect(0, 0, 512, 256); for (let i = 0; i < 4; i++) if (i !== 2) { g.fillStyle = '#ffb75a'; const x = 26+i*124; g.fillRect(x+42, 53, 5, 102); g.fillRect(x+9, 60, 29, 2); for (let k = 0; k < 5; k++) { g.fillStyle = 'rgba(255,170,80,.55)'; g.fillRect(x+9, 60+k*19, 29, 3); g.fillRect(x+50, 60+k*19, 29, 3); } } });
 const slateT = cv(256, 256, g => { g.fillStyle = '#33373b'; g.fillRect(0, 0, 256, 256); for (let y = 0; y < 256; y += 26) for (let x = -rnd()*30; x < 256;) { const w = rr(24, 46); g.fillStyle = `hsl(${rr(200, 225)} ${rr(4, 10)}% ${rr(23, 41)}%)`; g.fillRect(x, y, w-2, 24); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x, y+22, w, 4); x += w; } }); slateT.wrapS = slateT.wrapT = THREE.RepeatWrapping;
-const stoneM = std({ map: stoneT, normalMap: stoneN, roughness: .95 }), woodM = std({ map: woodT, roughness: .85, emissiveMap: winT, emissive: 0xffa040, emissiveIntensity: 0 }), slateM = std({ map: slateT, roughness: .75, side: THREE.DoubleSide }); slateM.onBeforeCompile = snowy;
+const stoneM = std({ color: 0xddd8ce, map: stoneT, normalMap: stoneN, roughness: .95 }), woodM = std({ map: woodT, roughness: .85, emissiveMap: winT, emissive: 0xffa040, emissiveIntensity: 0 }), slateM = std({ map: slateT, roughness: .75, side: THREE.DoubleSide }); slateM.onBeforeCompile = snowy;
 const plainM = std({ roughness: .82, vertexColors: true }), metalM = std({ color: 0xb4b8b8, metalness: .75, roughness: .42, side: THREE.DoubleSide });
 plainM.onBeforeCompile = worn;
 const boxUV = (w, h, d, k, ...cuts) => { const g = new THREE.BoxGeometry(w, h, d, ...cuts), p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv; for (let i = 0; i < p.count; i++) Math.abs(n.getY(i)) > .5 ? u.setXY(i, p.getX(i)*k, p.getZ(i)*k) : u.setXY(i, (Math.abs(n.getX(i)) > .5 ? p.getZ(i) : p.getX(i))*k, p.getY(i)*k); return g; };
@@ -1467,7 +1490,7 @@ function furnish(def, checkpoints) {
   coinMesh = new THREE.InstancedMesh(coinG, coinMat, Math.max(1, coins.length)); coinMesh.frustumCulled = false; coinMesh.userData.live = true; world.add(coinMesh);
   return blockers;
 }
-const stoneD = std({ map: stoneT, normalMap: stoneN, roughness: .95, side: THREE.DoubleSide });
+const stoneD = std({ color: 0xddd8ce, map: stoneT, normalMap: stoneN, roughness: .95, side: THREE.DoubleSide });
 /* a stone wall along the foot of the slope, with the earth it holds back. It is never higher than the hillside behind it can fill, and runs out into the ground at both ends */
 const wallRuns = [], pastWall = (s, sd) => { for (const w of wallRuns) if (w[2] === sd && s > w[0]-2 && s < w[1]+2) return w[1]+3; return s; };
 function heldWall(s0, L, sd, d, h) {
@@ -1756,7 +1779,7 @@ for (const v of TV) pack(v);
    hl, hw half length and width, turn: nimbleness, soft: how gently passengers ride, hurt: damage taken,
    cam: distance and height, eye: driver's view, pay: fare multiplier, jobs: t taxi, b bus, g goods */
 const CARS = [
-  { k: 'amby', n: 'Ambassador', d: 'Heavy, comfortable, forgiving. Where everyone starts.', price: 0, grip: 1, brk: 7.6, turn: 1, hl: 2.05, hw: .78, soft: 1, hurt: 1, cam: [6.3, 2.25], eye: [.62, 1.34, 0], pay: 1, jobs: 'tg', pitch: 1 },
+  { k: 'amby', n: 'Ambassador', d: 'Heavy, comfortable, forgiving. Where everyone starts.', price: 0, grip: 1, brk: 7.6, turn: 1, hl: 2.05, hw: .78, soft: 1, hurt: 1, cam: [6.3, 2.45], eye: [.62, 1.34, 0], pay: 1, jobs: 'tg', pitch: 1 },
   { k: 'auto', paint: 2, n: 'Auto-rickshaw', d: 'Slow on the climb, but it fits anywhere. Three wheels, no fear.', price: 900, grip: .95, brk: 7, turn: 1.3, hl: 1.3, hw: .63, soft: 1.15, hurt: 1.25, cam: [4.9, 2.1], eye: [.55, 1.35, 0], pay: .95, jobs: 'tg', pitch: 1.55, mk: () => mkAuto('#1c4a30') },
   { k: 'hatch', paint: 3, n: 'Little Eight Hundred', d: 'Light and quick to turn. Feels every pothole.', price: 1800, grip: 1.05, brk: 8.2, turn: 1.15, hl: 1.68, hw: .71, soft: 1.12, hurt: 1.1, cam: [5.5, 2.05], eye: [.42, 1.18, 0], pay: 1.05, jobs: 'tg', pitch: 1.3, mk: () => mkHatch('#b3261e') },
   { k: 'bike', paint: 5, n: 'Thumper 350', d: 'Fastest up the hill, one passenger, and nothing around you but air.', price: 3200, grip: 1.04, brk: 8.4, turn: 1.25, hl: 1.05, hw: .36, soft: 1.05, hurt: 1.8, cam: [4.4, 1.95], eye: [.12, 1.66, 0], pay: 1.1, jobs: 't', pitch: .72, mk: () => mkBike('#1b1c1d', 1) },
@@ -2131,7 +2154,7 @@ function setCar(k, lent) { C = specOf(k); hired = !!lent; const own = !lent && s
 let state = 'menu', def = null, checkpoints = [], free = false, mode = 'taxi';
 const pl = { x: 0, z: 0, y: 0, a: 0, vx: 0, vz: 0, yaw: 0, st: 0, i: 0, s: 0, d: 0, v: 0, slip: 0, pit: 0, rol: 0, gear: 1, rpm: 0, fall: 0, thr: 0, brk: 0, gr: 1, sh: 0, wt: 0, spin: 0, cry: 0 };
 const run = {}; const inp = { t: 0, b: 0, s: 0, h: 0 }, keys = {}; let auto = false, camMode = 0, clock = 0, shake = 0, hitCool = 0;
-car.rotation.order = 'YZX'; bake(shell, (p, m) => m === chrome || m === red ? m : plainer()(p, m)); const myBlob = blob(car, 4.3, 1.62); shell.traverse(o => { if (o.isMesh) o.receiveShadow = false; }); { const c = new THREE.Mesh(bodyLow, shadowOnly); c.castShadow = true; shell.add(c); } for (const { w } of wheels) w.children[0].castShadow = true;
+car.rotation.order = 'YZX'; bake(shell, (p, m) => m === chrome || m === red ? m : plainer()(p, m)); const myBlob = blob(car, 4.3, 1.62); shell.traverse(o => { if (o.isMesh) o.receiveShadow = false; }); { const c = new THREE.Mesh(bodyLow, shadowOnly); c.castShadow = true; shell.add(c); const b = new THREE.Mesh(new THREE.BoxGeometry(1.2, .22, 1.0).translate(-.66, 1.76, 0), shadowOnly); b.castShadow = true; shell.add(b); } for (const { w } of wheels) w.children[0].castShadow = true;
 const myGlow = [-1, 1].flatMap(s => { const a = glowSp(0xffffff, 1.1), b = glowSp(0xff3018, .6); a.position.set(2.02, .748, s*.635); b.position.set(-2.3, .74, s*.625); a.userData.f = 1; b.userData.f = -1; shell.add(a, b); return [a, b]; });
 
 const nap = () => new Promise(r => setTimeout(r, 16));
