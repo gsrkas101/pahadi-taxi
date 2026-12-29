@@ -92,9 +92,8 @@ function mkRoad(reg, o, hard) { const R = REG[reg]; return { reg, start: 230 + 1
 LIST.forEach((l, r) => l.forEach(([from, to, wx, len, hp, who, say, seed], j) => { const hard = Math.min(1, .15 + j*.11 + r*.03), sn = W[wx].snowing; l[j] = mkRoad(r, { j, from, to, wx, len, hairpins: hairs(hp, seed + r*7), who, say, seed: seed + r*1000, snow: sn ? Math.min(REG[r].snow, 170) : REG[r].snow || 760, dirt: r === 6 ? (j % 2 ? 1 : .8) : r === 7 && j > 3 ? .7 : 0 }, hard); }));
 /* seeds found by surveying: gentle enough, and no leg of the road touches another */
 [1219,1096,1316,1741,1757,1228,1505,1284,2145,2133,2871,2408,2535,2857,3171,2913,3145,3096,3131,3112,3498,3376,3061,3654,4182,4096,4279,4186,4165,4635,4986,4617,5182,5096,5131,5112,5054,5191,5172,5358,6182,6096,6168,6519,6794,6487,7689,7172,7145,7281,7131,7778,7091,7302,7246,8283].forEach((v, i) => { LIST[1+(i>>3)][i&7].seed = v; });
-/* the numbers that shape the land, taken over by the ground, water and road materials */
-function applyRegion(def) { const R = REG[def.reg || 0], c = (u, v) => Array.isArray(v) ? u.value.setRGB(...v) : u.value.set(v); const g = wx.dry ? R.gd : R.g;
-  c(U.uG1, g[0]); c(U.uG2, g[1]); c(U.uR1, R.r[0]); c(U.uR2, R.r[1]); c(U.uDt, R.d); c(U.uFar, R.far); U.uWd.value = R.wd; U.uTea.value = R.tea ? 1 : 0; U.uLush.value = R.lush || 0; U.uCalm.value = R.lake ? 1 : 0; U.uDirt.value = def.dirt || 0; riverMat.color.set(R.water); riverMat.roughness = R.lake ? .08 : .22; }
-Object.assign(U, { uR1: { value: new THREE.Color() }, uR2: { value: new THREE.Color() }, uDt: { value: new THREE.Color() }, uFar: { value: new THREE.Color() }, uWd: { value: 1 }, uTea: { value: 0 }, uLush: { value: 0 }, uCalm: { value: 0 }, uDirt: { value: 0 } });
+/* what the ground, water and road materials need to know of a region */
+Object.assign(U, { uTea: { value: 0 }, uCalm: { value: 0 }, uDirt: { value: 0 } });
+function applyRegion(def) { const R = REG[def.reg || 0]; U.uTea.value = R.tea ? 1 : 0; U.uCalm.value = R.lake ? 1 : 0; U.uDirt.value = def.dirt || 0; }
 /* geometry shared between roads, never thrown away */
 const KEEP = new Set();

@@ -26,8 +26,10 @@ float sheet(vec2 q){q-=.5;ivec2 i=ivec2(floor(q));vec4 a,b;B(fract(q.x),a);B(fra
 vec4 near(vec2 q){vec2 L=vec2(textureSize(uK,0));q=clamp((q-uKO.xy)/uKO.z,vec2(0.),L-1.);ivec2 i=ivec2(floor(q));vec4 a,b;B(fract(q.x),a);B(fract(q.y),b);vec4 r=vec4(0.);for(int k=0;k<4;k++)for(int l=0;l<4;l++)r+=a[k]*b[l]*texelFetch(uK,clamp(i+ivec2(k-1,l-1),ivec2(0),ivec2(L)-1),0);return r;}
 float smin(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
 void main(){vec2 p=uO.xy+gl_FragCoord.xy*uO.z;float z=(p.y+16384.)/16.;int zi=int(floor(z));float rv=mix(texelFetch(uRiv,ivec2(zi,0),0).r,texelFetch(uRiv,ivec2(zi+1,0),0).r,fract(z));
-  float X=p.x-rv;bool far=X<0.;X=abs(X);float t=X-(far?uV.x*(1.+.3*vn(vec2(p.y/800.,3.),9)):uV.y),h=0.;if(t>0.)h=sheet(vec2(t,((far?-1.:1.)*uV.w*p.y+(far?uZ.y:uZ.x)))/${BIG_()}.)*uV.z;h=max(h,.015*(X-uZ.z));
-  vec4 k=near(p);float m=ss(80.,430.,k.y);vec2 L=vec2(textureSize(uK,0)),e=max(max(uKO.xy-p,p-uKO.xy-(L-1.)*uKO.z),vec2(0.));h=mix(h,smin(h,k.w-.30*(k.y+length(e)),40.),clamp(k.z,0.,1.)*ss(500.,60.,length(e)));h=mix(k.x,h,m);o=vec4(mix(-2.,h,ss(uZ.z-12.,uZ.z+5.,X)),0.,0.,1.);}`,
+  float X=p.x-rv;bool far=X<0.;X=abs(X);float t=X-(far?uV.x*(1.+.3*vn(vec2(p.y/800.,3.),9)):uV.y),h=0.;if(t>0.)h=sheet(vec2(t,((far?-1.:1.)*uV.w*p.y+(far?uZ.y:uZ.x)))/${BIG_()}.)*uV.z;
+  // the shore wanders, long islands of gravel lie in the stream, and the flat beside it rises slowly
+  float sd=far?3.:8.,bk=uZ.z-5.+10.*vn(vec2(p.y/150.,sd),41)+5.*vn(vec2(p.y/49.,sd+9.),42),bar=vn(vec2(p.x/30.,p.y/170.),43)+.55*vn(vec2(p.x/14.,p.y/63.),44),bed=mix(-2.6,2.2,ss(.42,.72,bar-.55*uZ.w)*ss(uZ.z*.98,uZ.z*.7,X));h=max(h,1.55+.022*(X-bk));
+  vec4 k=near(p);float m=ss(80.,430.,k.y);vec2 L=vec2(textureSize(uK,0)),e=max(max(uKO.xy-p,p-uKO.xy-(L-1.)*uKO.z),vec2(0.));h=mix(h,smin(h,k.w-.30*(k.y+length(e)),40.),clamp(k.z,0.,1.)*ss(500.,60.,length(e)));h=mix(k.x,h,m);o=vec4(mix(bed,h,ss(bk-11.,bk+5.,X)),0.,0.,1.);}`,
   /* one size of gullies: they run down the slope that the size before left behind, so they branch the way water makes them. uC: spacing, depth, sharpness, seed */
   gully: HGET + `uniform vec4 uC,uKO;uniform sampler2D uK;out vec4 o;
 void main(){ivec2 P=ivec2(gl_FragCoord.xy);vec2 p=uO.xy+gl_FragCoord.xy*uO.z;float h=H(P);int r=max(1,int(uC.x*.14/uO.z+.5));float e=2.*float(r)*uO.z,x1=H(P+ivec2(r,0)),x0=H(P-ivec2(r,0)),y1=H(P+ivec2(0,r)),y0=H(P-ivec2(0,r));
@@ -49,7 +51,7 @@ void main(){ivec2 P=ivec2(gl_FragCoord.xy);vec2 p=uO.xy+gl_FragCoord.xy*uO.z;flo
   float V=0.,a0=h3(P,3).x;for(int k=0;k<8;k++){float a=(float(k)+a0)*PI*.25;vec2 e=vec2(cos(a),sin(a));float hz=-1.5,r=uO.z*1.6;for(int i=0;i<10;i++){hz=max(hz,atan((Y(p+e*r)-h)/r));r*=1.95;}float s=sin(hz);V+=n.y*(1.-s*s)*.5+dot(n.xz,e)*(PI*.5-hz-s*cos(hz))*.5;}
   o=vec4(n.x*.5+.5,n.z*.5+.5,ss(-.011,.011,m),clamp(V*.25,0.,1.));}`,
   /* what grows and lies where. Colour, and in the fourth place: above a half snow, below it forest */
-  paint: HGET + `uniform sampler2D uL;uniform vec4 uK_;/* snow line, tree line, dryness, woods */uniform vec3 uR1,uR2,uG1,uG2,uDt,uFo,uSun;out vec4 o;
+  paint: HGET + `uniform sampler2D uL;uniform vec4 uK_;/* snow line, tree line, dryness, woods */uniform vec3 uR1,uR2,uG1,uG2,uDt,uFo,uWa,uSun;uniform float uGr;out vec4 o;
 float ring(ivec2 P,int r){int q=int(float(r)*.7+.5);return (H(P+ivec2(r,0))+H(P-ivec2(r,0))+H(P+ivec2(0,r))+H(P-ivec2(0,r))+H(P+ivec2(q,q))+H(P-ivec2(q,q))+H(P+ivec2(q,-q))+H(P-ivec2(q,-q)))*.125;}
 void main(){ivec2 P=ivec2(gl_FragCoord.xy);vec2 p=uO.xy+gl_FragCoord.xy*uO.z;float h=H(P);vec4 l=texelFetch(uL,P,0);vec3 n;n.xz=l.xy*2.-1.;n.y=sqrt(max(1.-dot(n.xz,n.xz),1e-4));float sl=length(n.xz)/n.y;
   float c1=clamp((ring(P,max(1,int(12./uO.z)))-h)/9.,-1.,1.),c2=clamp((ring(P,max(2,int(50./uO.z)))-h)/26.,-1.,1.),c3=clamp((ring(P,max(3,int(170./uO.z)))-h)/70.,-1.,1.); // above nought: a hollow
@@ -64,6 +66,8 @@ void main(){ivec2 P=ivec2(gl_FragCoord.xy);vec2 p=uO.xy+gl_FragCoord.xy*uO.z;flo
   float tr=ss(.02,.30,.30*b+.22*d+.42*a+.30*c2+.20*c3-.05+uK_.w)*ss(1.10,.82,sl+.1*d)*ss(uK_.y+130.*b+60.*d,uK_.y-190.+130.*b+60.*d,h)*ss(4.,16.,h);
   // where snow would lie: on what is flat enough, lowest in gullies and on the shady side. The last word is spoken when it is drawn, crack by crack
   float line=uK_.x+170.*a+120.*b+50.*d+210.*dot(n.xz,normalize(uSun.xz))-190.*c2-170.*c1-120.*c3,sn=clamp(.5+(h-line)/420.,0.,1.)*ss(1.75,.75,sl+.10*d-.50*c1-.28*c2-.30*ss(300.,1100.,h-uK_.x));
+  // the gravel that floods leave, wet along the water, and the bed seen through it, bluer the deeper it lies
+  float gb=ss(uGr+1.6,uGr-.4,h+1.1*d+1.3*b+.5*e);col=mix(col,mix(vec3(.170,.166,.155),uDt,.25+.3*d)*(1.+.30*d+.34*e+.25*b),gb*.94);tr*=1.-gb;col*=1.-.42*ss(1.95,1.35,h+.15*e);if(h<1.3)col=mix(col,uWa,1.-exp(-(1.3-h)*.85));
   o=vec4(pow(clamp(col,0.,1.),vec3(1./2.2)),sn>.03?.5+.5*sn:.5-.5*tr);}`,
   /* the heights on their way back to the game, in three bytes */
   pack: HGET + `out vec4 o;void main(){float v=clamp((H(ivec2(gl_FragCoord.xy))+64.)*1024.,0.,16777215.);float a=floor(v/65536.),b=floor((v-a*65536.)/256.);o=vec4(a,b,floor(v-a*65536.-b*256.),255.)/255.;}` };
@@ -90,12 +94,12 @@ async function carve(def, pg = () => 0) {
   for (const k of ['a', 'b']) if (LAND[k]) for (const t of ['A', 'L']) LAND[k][t].dispose();
   const lv = [[n1, m1, c0[0], c0[1]], [n2_, m2, c0[0]-pad, c0[1]-pad]].map(([n, m, x, z]) => ({ n, m, x, z0: z, O: new THREE.Vector4(x-m/2, z-m/2, m, 0) })), sunV = SKY.uSun.value, V4 = (a, b, c, d) => new THREE.Vector4(a, b, c, d), wide = 14336;
   for (const l of lv) { let a = heightRT(l.n), b = heightRT(l.n); const at_ = { uO: l.O, uN: l.n, uK: kT, uKO: kO }, sw = () => { [a, b] = [b, a]; }, big = l.n > 1024 ? 4 : 1;
-    await pass('base', { ...at_, uSheet: sheet, uRiv: rivT, uV: V4(G.floor ?? 120, M.w*.5, G.high ?? .85, q & 4 ? -1 : 1), uZ: V4(M.oz*wide, M.ox*wide + 5000, M.w, 0) }, a, big);
+    await pass('base', { ...at_, uSheet: sheet, uRiv: rivT, uV: V4(G.floor ?? 120, M.w*.5, G.high ?? .85, q & 4 ? -1 : 1), uZ: V4(M.oz*wide, M.ox*wide + 5000, M.w, G.lake ? 1 : 0) }, a, big);
     for (const [c, d, s, i] of [[420, 30, .94, 1], [215, 21, .94, 2], [110, 12.5, .93, 3], [56, 6.6, .92, 4], [29, 3.4, .90, 5], [18, 1.9, .85, 6]]) if (c > l.m*2.9) { await pass('gully', { ...at_, uH: a.texture, uC: V4(c, d*(G.gully ?? 1), s, i) }, b, big); sw(); }
     await pass('crag', { ...at_, uH: a.texture }, b, big); sw(); for (let i = 0; i < 14; i++) { await pass('slide', { ...at_, uH: a.texture }, b); sw(); } await chipDone(); b.dispose(); l.H = a; await pg(.35); }
-  U.uS1.value.setRGB(...so.r[0]); U.uS2.value.setRGB(...so.r[1]); U.uSd.value.setRGB(...so.d);
+  U.uS1.value.setRGB(...so.r[0]); U.uS2.value.setRGB(...so.r[1]); U.uSd.value.setRGB(...so.d); { const c = new THREE.Color(G.water || '#4f9890').multiplyScalar(1/GAIN); U.uWa.value.set(c.r, c.g, c.b); U.uGr.value = { alpine: 3.6, desert: 4.8, green: 2.6 }[kind]; }
   for (const l of lv) { l.L = paintRT(l.n); l.A = paintRT(l.n); const big = l.n > 1024 ? 16 : 4, f = lv[1]; await pass('light', { uH: l.H.texture, uF: f.H.texture, uO: l.O, uP: f.O, uN: l.n, uM: f.n, uSun: sunV }, l.L, big);
-    const C = a => new THREE.Vector3(...a), g = wx.dry && so.gd ? so.gd : so.g, sn = def.snow; await pass('paint', { uH: l.H.texture, uL: l.L.texture, uO: l.O, uN: l.n, uSun: sunV, uK_: V4(wx.snowing ? -400 : sn + 330, wx.snowing ? 700 : sn, (G.dry ?? 0) + (wx.dry ? .6 : 0), G.woods ?? .1), uR1: C(so.r[0]), uR2: C(so.r[1]), uG1: C(g[0]), uG2: C(g[1]), uDt: C(so.d), uFo: C(so.f) }, l.A, big >> 1); await pg(.7); }
+    const C = a => new THREE.Vector3(...a), g = wx.dry && so.gd ? so.gd : so.g, sn = def.snow; await pass('paint', { uH: l.H.texture, uL: l.L.texture, uO: l.O, uN: l.n, uSun: sunV, uK_: V4(wx.snowing ? -400 : sn + 330, wx.snowing ? 700 : sn, (G.dry ?? 0) + (wx.dry ? .6 : 0), G.woods ?? .1), uR1: C(so.r[0]), uR2: C(so.r[1]), uG1: C(g[0]), uG2: C(g[1]), uDt: C(so.d), uFo: C(so.f), uWa: U.uWa.value, uGr: { alpine: 3.6, desert: 4.8, green: 2.6 }[kind] }, l.A, big >> 1); await pg(.7); }
   // back to the game: heights for the ground, the trees and the wheels, and where the forest stands
   const buf = new Uint8Array(n1*n1*4); for (const l of lv) { const t = new THREE.WebGLRenderTarget(l.n, l.n, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); await pass('pack', { uH: l.H.texture, uO: l.O, uN: l.n }, t); await chipDone(); renderer.readRenderTargetPixels(t, 0, 0, l.n, l.n, buf); const N = l.n*l.n, z = l.z = new Float32Array(N); for (let i = 0, o = 0; i < N; i++, o += 4) z[i] = (buf[o]*65536 + buf[o+1]*256 + buf[o+2])/1024 - 64; t.dispose(); l.H.dispose(); l.H = null; }
   renderer.readRenderTargetPixels(lv[0].A, 0, 0, n1, n1, buf); const w = new Uint8Array(n1*n1); for (let i = 0; i < w.length; i++) w[i] = buf[i*4+3]; LAND.wood = w; const c = n1 >> 2, col = LAND.col = new Uint8Array(c*c*3); for (let j = 0; j < c; j++) for (let i = 0; i < c; i++) for (let e = 0; e < 3; e++) col[(j*c+i)*3+e] = buf[((j*4+2)*n1+i*4+2)*4+e]; kT.dispose(); rivT.dispose(); LAND.a = lv[0]; LAND.b = lv[1]; await pg(1); LAND.ms = performance.now()-t0; }

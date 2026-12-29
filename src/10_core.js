@@ -44,7 +44,7 @@ function noiseTex(N = 256) { // tileable: R broad, G medium, B fine, A white
   const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 const U = { uNoise: { value: noiseTex() }, uTime: { value: 0 }, uScroll: { value: 0 }, uWipe: { value: 0 }, uPaint: { value: new THREE.Color() }, uTaxi: { value: 1 }, uRain: { value: 0 }, uCan: { value: .3 },
-  uWet: { value: 0 }, uSnow: { value: 700 }, uSnowRoad: { value: 0 }, uG1: { value: new THREE.Color() }, uG2: { value: new THREE.Color() }, uLod: { value: 118 } };
+  uWet: { value: 0 }, uSnow: { value: 700 }, uSnowRoad: { value: 0 }, uLod: { value: 118 } };
 LIT.uCld.value = U.uNoise.value; Object.assign(U, LIT, { uShade: LIT.uLitS, uWind: LIT.uLitW, uSunL: { value: new THREE.Color() }, uAmb: { value: new THREE.Color() }, uHz: { value: new THREE.Color() }, uHaze: { value: 1 } });
 
 /* gradient noise, -1..1 */
@@ -96,7 +96,6 @@ function applyWeather(k, snowline) {
   sun.color.set(wx.sc); sun.intensity = wx.si; scene.environmentIntensity = wx.env; const hz = U.uHaze.value = wx.hz || wx.fd*.63/3.4e-5; if (wx.hz) scene.fog.color.copy(SKY.uHor.value); else scene.fog.color.set(wx.fog); scene.fog.density = hz*3.4e-5; U.uHz.value.copy(scene.fog.color);
   U.uSunL.value.copy(sun.color).multiplyScalar(wx.si/Math.PI*GAIN); U.uAmb.value.copy(SKY.uTop.value).multiplyScalar(.5*wx.env*GAIN).add(new THREE.Color().copy(SKY.uHor.value).multiplyScalar(.3*wx.env*GAIN)); U.uShade.value = wx.hz && !wx.night ? .75 : 0;
   U.uWet.value = wx.wet || 0; U.uRain.value = wx.rain ? 1 : (wx.wet ? .25 : 0); U.uSnow.value = snowline; U.uSnowRoad.value = wx.road || 0;
-  U.uG1.value.set(wx.dry ? '#6b5a2c' : '#3a3f22'); U.uG2.value.set(wx.dry ? '#8a7038' : '#5d5c33');
   lamp.intensity = wx.lamps ? (wx.night ? 1500 : 420 * wx.lamps) : 0; lamp.visible = !!wx.lamps;
   const e = new THREE.Scene(); const m = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 20), skyMat); e.add(m); if (envRT) envRT.dispose(); envRT = pmrem.fromScene(e, .015, 1, 100); scene.environment = envRT.texture;
 }

@@ -100,8 +100,29 @@ def bough(kind, seed):                                     # a deodar's bough fr
         for e in range(13):
             b = a0+e*2.39996; f = r.uniform(.55, 1.); t = p[:2]+np.array([math.cos(b), math.sin(b)])*R*f; c = hsv(98+tone*10+r.normal(0, 7), .24+r.normal(0, .04), np.clip((.23+.21*g+.13*out+.03*tone)*r.uniform(.70, 1.30), .05, .8)); S.line(p[:2], t, .00105, .0006, c, (math.cos(b)*f*.55, math.sin(b)*f*.55))
     return S.save(kind)
+def tuft(kind, seed):                                      # mountain grass: fine blades that arch outwards, dark at the foot, some with seed heads. Grey, the ground lends it its colour
+    r = np.random.default_rng(seed); S = Sheet(); B = []
+    for i in range(620):
+        z = r.random(); x0 = .5+r.normal(0, .105)*(1.1-.3*z); out = (x0-.5)*2.6+r.normal(0, .30); h = (.34+.56*r.random()**.8)*(1-.42*min(1, abs(out)))*(1.05-.40*z); B.append((z, x0, out*.42, h, r.uniform(.0016, .0036), r.random() < .06, r.normal(0, 1)))
+    for z, x0, lean, h, w, seed_, tone in sorted(B):
+        t = np.linspace(0, 1, 9); x = x0+lean*t**1.9; y = -.01+h*(t-.30*abs(lean)*2.2*t**3); d = np.stack([np.gradient(x), np.gradient(y)], 1); d /= np.linalg.norm(d, axis=1)[:, None]; n = np.stack([-d[:, 1], d[:, 0]], 1); ww = w*(1-t**2.4)+.0004; v = np.clip((.50+.10*tone)*(.55+.55*z), .12, .95)
+        for i in range(8):
+            m = (t[i]+t[i+1])/2; q = np.array([[x[i], y[i]]+n[i]*ww[i], [x[i+1], y[i+1]]+n[i+1]*ww[i+1], [x[i+1], y[i+1]]-n[i+1]*ww[i+1], [x[i], y[i]]-n[i]*ww[i]]); S.poly(q, hsv(48+8*tone, .10+.10*m, np.clip(v*(.42+1.02*m**.8), 0, 1)), (lean*1.4*m, .2*m), 0)
+        if seed_:
+            for k in range(9): c = np.array([x[-1], y[-1]])-d[-1]*k*.011+r.normal(0, .0022, 2); a = np.linspace(0, 6.28, 9); S.poly(np.stack([c[0]+np.cos(a)*.0045, c[1]+np.sin(a)*.008], 1), hsv(42, .22, .85*r.uniform(.8, 1.1)), (lean, .3), 0)
+    return S.save(kind)
+def frond(kind, seed):                                     # a coconut leaf from above, foot at the left edge: a stalk and some ninety narrow leaflets on either side
+    r = np.random.default_rng(seed); S = Sheet(); jobs = []
+    for i in range(190):
+        u = .05+.93*i/190; sd = 1 if i % 2 else -1; l = .50*math.sin(min(1, u*3.2+.22)*1.5708)*(1-u**5*.55)*(1-.55*u**2)*r.uniform(.86, 1.06); a = (1.12-.62*u)+r.normal(0, .05); jobs.append((r.random(), u, sd, l, a))
+    for z, u, sd, l, a in sorted(jobs):
+        t = np.linspace(0, 1, 8); b = a-.30*t; x = u+np.cumsum(np.r_[0, np.cos(b[1:])*l/7]); y = .5+sd*np.cumsum(np.r_[0, np.sin(b[1:])*l/7]); d = np.stack([np.gradient(x), np.gradient(y)], 1); d /= np.linalg.norm(d, axis=1)[:, None]; n = np.stack([-d[:, 1], d[:, 0]], 1); w = .0062*np.sin(np.pi*np.clip(t*.86+.12, 0, 1))**.7*(1-.35*u); tone = r.normal(0, 1); dry = r.random() < .10
+        for h, k in ((1, 1.12), (-1, .80)):                  # folded along its rib
+            q = np.concatenate([np.stack([x, y], 1)+n*w[:, None]*h, np.stack([x, y], 1)[::-1]]); c = hsv(44, .45, .50) if dry else hsv(80+5*tone, .52, np.clip(.36+.16*z+.03*tone, .1, .9)); S.poly(q, c*k*(.55+.45*z), (.1, sd*.25*h), .16 if h > 0 else 0)
+    S.line((-.01, .5), (.6, .5), .0075, .004, hsv(66, .45, .52), (0, 0), .3); S.line((.6, .5), (.985, .5), .004, .001, hsv(70, .45, .50), (0, 0), .3); return S.save(kind)
 G = lambda *a: [((h, s, v), w) for h, s, v, w in a]
 KINDS = {
+    'tuft': lambda: tuft('tuft', 21), 'frond': lambda: frond('frond', 23),
     'needle': lambda: bough('needle', 3),
     'oval': lambda: sprig('oval', 5, 'oval', .058, G((78, .44, .52, .45), (86, .42, .45, .30), (70, .45, .60, .17), (58, .42, .66, .08)), .0165, n=15),
     'hand': lambda: sprig('hand', 8, 'hand', .105, G((0, 0, .74, .5), (30, .05, .66, .3), (50, .10, .84, .2)), .034, n=12, hang=.25, curl=.18),
