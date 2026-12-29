@@ -353,17 +353,7 @@ const cargo = new THREE.Group(); shell.add(cargo);
   seat(-.28, 1.18); seat(-1.02, 1.16);
   add(new RoundedBoxGeometry(.22, .14, 1.08, 3, .06), dark, .50, .955, 0);
   const sw = add(new THREE.TorusGeometry(.19, .012, 8, 40), rubber, .30, 1.04, .34); sw.rotation.set(0, Math.PI / 2, 0); sw.rotation.z = 0; sw.rotateX(-.55);
-  const skin = new THREE.MeshStandardMaterial({ color: 0x3a241a, roughness: .8 }), shirt = new THREE.MeshStandardMaterial({ color: 0x5d6058, roughness: .95 });
-  const T = add(new THREE.CapsuleGeometry(.15, .28, 8, 18), shirt, -.14, 1.02, .34); T.scale.set(.75, 1, 1.25); T.rotation.z = .12;
-  const H = add(new THREE.SphereGeometry(.092, 22, 18), skin, -.10, 1.335, .34); H.scale.set(1.05, 1.22, .88);
-  const hair = add(new THREE.SphereGeometry(.098, 22, 14, 0, Math.PI * 2, 0, 1.6), rubber, -.118, 1.355, .34); hair.scale.set(1.05, 1.12, .92); hair.rotation.z = .3;
-  add(new THREE.CylinderGeometry(.045, .055, .12, 12), skin, -.115, 1.235, .34);
-  for (const s of [-1, 1]) add(tube([V(-.14, 1.17, .34 + s * .17), V(.02, 1.0, .34 + s * .22), V(.27, 1.06, .34 + s * .15)], .04, 16, 10), shirt);
   add(new THREE.BoxGeometry(.03, .05, .19), dark, .30, 1.405, 0);
-}
-{ // passenger on the back seat
-  const coat = new THREE.MeshStandardMaterial({ color: 0x6a2f2a, roughness: .95 }), skin = new THREE.MeshStandardMaterial({ color: 0x4a2f22, roughness: .8 });
-  const T = add(new THREE.CapsuleGeometry(.15, .26, 6, 14), coat, -.86, 1.0, -.3); T.scale.set(.75, 1, 1.25); const H = add(new THREE.SphereGeometry(.09, 16, 12), skin, -.84, 1.30, -.3); H.scale.y = 1.2; const h = add(new THREE.SphereGeometry(.097, 16, 10, 0, 7, 0, 1.6), rubber, -.855, 1.325, -.3); h.scale.y = 1.1;
 }
 // wipers, lying in the plane of the windscreen
 const wipers = [];
