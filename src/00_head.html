@@ -8,7 +8,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23e6ae1b'/%3E%3Cpath d='M3 25L12 10l5 8 4-6 8 13z' fill='%231b1c1a'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&family=Mukta:wght@300;400;600;800&family=Yatra+One&display=swap">
 <style>
-:root{color-scheme:dark;--vw:1vw;--vh:1vh;--ink:#0e1217;--txt:#f7f4ed;--dim:rgba(247,244,237,.72);--hair:rgba(247,244,237,.28);--yel:#f3b733;--red:#e65f42;--side:clamp(18px,calc(var(--vw)*4),64px);--serif:"Cormorant Garamond","Palatino Linotype",Georgia,serif}
+:root{color-scheme:dark;--cover:none;--vw:1vw;--vh:1vh;--ink:#0e1217;--txt:#f7f4ed;--dim:rgba(247,244,237,.72);--hair:rgba(247,244,237,.28);--yel:#f3b733;--red:#e65f42;--side:clamp(18px,calc(var(--vw)*4),64px);--serif:"Cormorant Garamond","Palatino Linotype",Georgia,serif}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--txt);font:400 16px/1.45 Mukta,"Nirmala UI","Segoe UI",sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
@@ -30,7 +30,7 @@ button:disabled{cursor:default;opacity:.45;color:inherit}
 #load.off{opacity:0;pointer-events:none}
 #load h1,#load .lt{display:none}
 #load.first{background:linear-gradient(0deg,rgba(9,12,16,.88),rgba(9,12,16,.10) 55%),var(--cover,none) center 40%/cover,var(--ink);font:400 17px/1.3 Mukta,"Nirmala UI","Segoe UI",sans-serif}
-#load.first h1{display:block;font-size:clamp(54px,calc(var(--vw)*8),112px)}
+#load.first{padding-bottom:calc(var(--vh)*6)}#load.first h1{display:block;font-size:clamp(48px,calc(var(--vw)*6.4),92px)}
 #loadl{width:min(420px,100%);height:2px;background:var(--hair);overflow:hidden}
 #loadb{height:100%;width:0;background:var(--txt);transition:width .25s}
 #tl{display:none}
@@ -160,7 +160,7 @@ input[type=range]{width:170px;height:24px;accent-color:var(--txt)}input[type=che
 /* low pages: a phone held sideways, a short window */
 .low .top{padding-top:8px}.low .top h1{font-size:30px}.low .rk{display:none}.low .dock{padding-bottom:6px;max-height:calc(var(--vh)*86)}.low .trip{flex-wrap:nowrap;gap:4px 24px;padding-bottom:4px}.low .trip>div:first-child{flex:1 1 auto}.low .trip h2{font-size:30px}.low .trip p{margin-top:2px}.low #ds{display:none}.low .act{flex-wrap:nowrap;flex:0 1 auto}.low #modes{gap:0 18px}.low #go{flex:none;padding:8px 22px}.low #regs{margin-bottom:4px}
 .low .mile{flex-basis:126px;min-height:78px;padding-top:21px;line-height:1.2}.low .mile .stars{margin-top:0}.low #maker{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;min-height:78px;padding-bottom:4px}.low #maker>*{flex:none}
-.low .pan{padding-block:12px}.low .box{gap:4px}.low .box h2{font-size:36px}.low #pause .box,.low #sett .box{display:block;width:min(760px,100%);columns:2;column-gap:44px}.low #pause .box>*,.low #sett .box>*{break-inside:avoid;margin-bottom:4px}.low #pause .box>button,.low #sett .box>button{display:block}.low #sett .box p{font-size:14px;line-height:1.35}.low .box .stars svg{width:28px;height:28px}.low .rows div{padding:4px 0}.low .rows .tot{font-size:20px}.low #over .box>button{min-height:40px}
+.low .pan{padding-block:12px;background:linear-gradient(90deg,rgba(9,12,16,.88),rgba(9,12,16,.74))}.low .box{gap:4px}.low .box h2{font-size:36px}.low #pause .box,.low #sett .box{display:block;width:min(760px,100%);columns:2;column-gap:44px}.low #pause .box>*,.low #sett .box>*{break-inside:avoid;margin-bottom:4px}.low #pause .box>button,.low #sett .box>button{display:block}.low #sett .box p{font-size:14px;line-height:1.35}.low .box .stars svg{width:28px;height:28px}.low .rows div{padding:4px 0}.low .rows .tot{font-size:20px}.low #over .box>button{min-height:40px}
 .low #timeb{top:6px}.low #time{font-size:40px}.low #bars{margin-top:2px;gap:2px}.low #msg{font-size:19px}.low #big{font-size:110px;top:30%}
 .low.touch #dial{--d:92px;right:auto;left:98px;bottom:98px;margin:0}.low.touch #map{top:auto;bottom:104px;left:10px;width:74px;height:91px}.low #wheel{width:158px;height:158px}.low.touch.whl #dial{left:auto;right:182px;bottom:10px}.low.touch.whl #map{left:12px;bottom:119px;width:76px;height:94px}.low.touch.whl.lefty #map{left:184px;bottom:10px;width:74px;height:91px}
 @media(prefers-reduced-motion:reduce){#tl b{animation-duration:4s}#big.pop{animation-timing-function:steps(1)}#still{transition-duration:.01s}}
