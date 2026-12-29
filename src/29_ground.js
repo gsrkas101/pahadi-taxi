@@ -67,7 +67,9 @@ function wearMaps() { for (const [m, l] of [[groundMat, LAND.a], [farMat[0], LAN
    hole(x, z): nought where this map shows, else how far to sink out of sight under the finer ground that lies there */
 async function farLand(l, mat, hole, pg = () => 0) {
   const N = l.n, W = N+1, H = new Float32Array(W*W), E = new Float32Array(W*W), z = l.z, c = 16, C = N/c+1, D = new Float32Array(C*C), R = road, P = []; for (let i = 0; i < R.N; i += 60) P.push(R.X[i], R.Z[i]);
-  for (let j = 0; j < C; j++) for (let i = 0; i < C; i++) { const x = l.x+i*c*l.m, y = l.z0+j*c*l.m; let b = 1e12; for (let k = 0; k < P.length; k += 2) b = Math.min(b, (P[k]-x)**2 + (P[k+1]-y)**2); D[j*C+i] = 1/(Math.max(70, Math.sqrt(b) - 70)*(LEAN ? .0024 : .0014)); }
+  // what no place on the road can see, behind the first ridges, is made five times coarser
+  const seen = new Uint8Array(C*C), cm = c*l.m; for (let k = 0; k < R.N; k += Math.max(40, R.N/14|0)) { const x = (R.X[k]-l.x)/cm, y = (R.Z[k]-l.z0)/cm, h = R.Y[k]+9; for (let a = 0; a < 900; a++) { const u = Math.cos(a/143.24), v = Math.sin(a/143.24); let top = -9; for (let t = .5, n = 0; n < C*3; n++, t += .5) { const X = x+u*t, Y = y+v*t; if (X < 0 || Y < 0 || X > C-1 || Y > C-1) break; const i = X|0, j = Y|0, e = (z[Math.min(N-1, Math.round(Y*c))*N + Math.min(N-1, Math.round(X*c))]-h)/(t*cm); if (e > top-.03) { const o = j*C+i; seen[o] = 1; if (i < C-1) seen[o+1] = 1; if (j < C-1) { seen[o+C] = 1; if (i < C-1) seen[o+C+1] = 1; } } if (e > top) top = e; } } }
+  for (let j = 0; j < C; j++) for (let i = 0; i < C; i++) { const x = l.x+i*cm, y = l.z0+j*cm; let b = 1e12; for (let k = 0; k < P.length; k += 2) b = Math.min(b, (P[k]-x)**2 + (P[k+1]-y)**2); D[j*C+i] = (seen[j*C+i] ? 1 : .2)/(Math.max(150, Math.sqrt(b) - 50)*(LEAN ? .0036 : .0021)); }
   for (let j = 0; j < W; j++) for (let i = 0, y = l.z0+j*l.m; i < W; i++) H[j*W+i] = z[Math.min(j, N-1)*N + Math.min(i, N-1)] - hole(l.x+i*l.m, y);
   await pg(.2); const w = (i, j) => D[(j >> 4)*C + (i >> 4)];
   for (let h = 1; h < N; h *= 2) { const s = 2*h, q = h >> 1;
